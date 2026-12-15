@@ -1,17 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminMgmtApi } from '../api/admin-api';
 import { staffApi, StaffSession } from '../api/role-api';
+import { ShopConfig, shopConfigApi } from '../api/shop-config-api';
 import { StaffOrder } from '../api/schemas';
 import { AdminCustomersPanel } from '../components/AdminCustomersPanel';
 import { AdminEventsPanel } from '../components/AdminEventsPanel';
 import { AdminOrdersPanel } from '../components/AdminOrdersPanel';
 import { AdminProductsPanel } from '../components/AdminProductsPanel';
 import { AdminRidersPanel } from '../components/AdminRidersPanel';
+import { AdminShopConfigPanel } from '../components/AdminShopConfigPanel';
 import { AdminStationsPanel } from '../components/AdminStationsPanel';
 import { AdminTrainingPanel } from '../components/AdminTrainingPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { IconAlert, IconCards, IconGrid, IconPackage, IconRefresh, IconShield } from '../components/icons/ActionIcons';
-import { IconBook, IconCalendar, IconDroplet, IconHome, IconLogout, IconTruck, IconUser } from '../components/icons/Icons';
+import { IconBook, IconCalendar, IconClock, IconDroplet, IconHome, IconLogout, IconSettings, IconTruck, IconUser } from '../components/icons/Icons';
 import { AdminViewMode, getSavedViewMode, parseViewMode, saveViewMode } from '../components/ViewModeToggle';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -21,14 +23,16 @@ interface Props {
   onNotify: (msg: string) => void;
 }
 
-type AdminSection = 'users' | 'products' | 'events' | 'stations' | 'riders' | 'customers' | 'orders' | 'training';
+type AdminSection = 'users' | 'products' | 'events' | 'stations' | 'riders' | 'customers' | 'orders' | 'shop' | 'training';
 
 export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify }) => {
   const { t } = useI18n();
+  const isAdmin = staffSession.user.role === 'admin';
   const [section, setSection] = useState<AdminSection>('users');
   const [viewMode, setViewMode] = useState<AdminViewMode>(() => getSavedViewMode());
   const [orders, setOrders] = useState<StaffOrder[]>([]);
   const [mismatches, setMismatches] = useState<StaffOrder[]>([]);
+  const [shopConfig, setShopConfig] = useState<ShopConfig | null>(null);
 
   const handleViewModeChange = (next: AdminViewMode) => {
     saveViewMode(next);
@@ -38,13 +42,15 @@ export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify })
 
   const loadAdmin = useCallback(async () => {
     try {
-      const [all, mis, prefs] = await Promise.all([
+      const [all, mis, prefs, shop] = await Promise.all([
         staffApi.listOrders(undefined, 'dev-admin'),
         staffApi.bagMismatches(),
         adminMgmtApi.getPreferences().catch(() => null),
+        shopConfigApi.getPublic().catch(() => null),
       ]);
       setOrders(all);
       setMismatches(mis);
+      if (shop) setShopConfig(shop);
       if (prefs?.viewMode) {
         const mode = parseViewMode(prefs.viewMode);
         saveViewMode(mode);
@@ -67,6 +73,7 @@ export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify })
     { id: 'riders', label: t('adminTabRiders'), icon: <IconTruck size={14} /> },
     { id: 'customers', label: t('adminTabCustomers'), icon: <IconHome size={14} /> },
     { id: 'orders', label: t('adminTabOrders', { count: mismatches.length }), icon: <IconAlert size={14} /> },
+    ...(isAdmin ? [{ id: 'shop' as const, label: t('adminTabShopConfig'), icon: <IconSettings size={14} /> }] : []),
     { id: 'training', label: t('adminTabTraining'), icon: <IconBook size={14} /> },
   ];
 
@@ -84,6 +91,24 @@ export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify })
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {shopConfig && (
+              <button
+                type="button"
+                onClick={() => isAdmin && setSection('shop')}
+                className="dg-btn-icon"
+                style={{
+                  minHeight: 32, padding: '0 10px', borderRadius: 8, cursor: isAdmin ? 'pointer' : 'default', fontSize: 12, fontWeight: 600,
+                  border: shopConfig.status === 'BUSY' ? '1px solid #F87171' : shopConfig.status === 'CLOSED' ? '1px solid #FBBF24' : '1px solid #34D399',
+                  background: shopConfig.status === 'BUSY' ? 'rgba(220,38,38,0.22)' : shopConfig.status === 'CLOSED' ? 'rgba(217,119,6,0.22)' : 'rgba(16,185,129,0.2)',
+                  color: shopConfig.status === 'BUSY' ? '#FCA5A5' : shopConfig.status === 'CLOSED' ? '#FDE68A' : '#6EE7B7',
+                }}
+              >
+                {shopConfig.status === 'BUSY' ? <IconAlert size={13} /> : <IconClock size={13} />}
+                <span>
+                  {shopConfig.status === 'BUSY' ? t('shopStatusBadgeBusy') : shopConfig.status === 'CLOSED' ? t('shopStatusBadgeClosed') : t('shopStatusBadgeOpen')}
+                </span>
+              </button>
+            )}
             <div style={{ display: 'inline-flex', background: '#1E293B', padding: 3, borderRadius: 8, gap: 2, border: '1px solid #334155' }}>
               <button
                 type="button"
@@ -150,6 +175,7 @@ export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify })
         {section === 'orders' && (
           <AdminOrdersPanel orders={orders} mismatches={mismatches} onRefresh={loadAdmin} onNotify={onNotify} viewMode={viewMode} onViewModeChange={handleViewModeChange} />
         )}
+        {section === 'shop' && isAdmin && <AdminShopConfigPanel onNotify={onNotify} onUpdated={setShopConfig} />}
         {section === 'training' && <AdminTrainingPanel initialRole="admin" />}
       </div>
     </div>

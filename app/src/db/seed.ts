@@ -7,7 +7,7 @@ import { eq, sql } from 'drizzle-orm';
 import { hashPassword } from '../common/password';
 import { runOneTimeOrderReset } from '../orders/order-reset';
 import { createDb } from './db';
-import { products, stationBagLedger, users, waterStations } from './schema';
+import { products, shopSettings, stationBagLedger, users, waterStations } from './schema';
 import { SAMPLE_STATIONS } from './seed-stations';
 import { inferStationRegion } from '../stations/station-regions';
 
@@ -57,6 +57,7 @@ export async function seed(url: string) {
     `);
     await db.insert(users).values(DEV_USERS).onConflictDoNothing();
     await db.insert(products).values(SAMPLE_PRODUCTS).onConflictDoNothing();
+    await db.insert(shopSettings).values({ id: 1 }).onConflictDoNothing();
     const allProds = await db.select().from(products);
     for (const p of allProds) {
       if (p.sku === 'WATER-PACK-12' && p.priceSatang === 220000) {

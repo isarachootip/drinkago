@@ -28,9 +28,10 @@
 | F1 หน้า LIFF ไรเดอร์ (`web/`) | ✅ | Vite + React + TS + Zod + Offline Queue (`IndexedDB` + `Idempotency-Key`) ครบขั้น 3–7 + ปุ่มเปิด Google Maps นำทางชัดเจนทั้งในกรอบนำทางด้านบน, ในกรอบขั้นที่ 2 (ตู้กดน้ำ), ขั้นที่ 4–5 และหน้าส่งของ (`RiderPodPage`) พร้อม Fallback ค้นหาเส้นทางตามข้อความที่อยู่เมื่อลูกค้าไม่ได้ปักหมุด GPS |
 | F2–F4 หน้าลูกค้า / คลังสินค้า / แอดมิน (`web/`) | ✅ | ครบทุกบทบาท (สั่งซื้อขั้น 1 พร้อมการ์ดแก้ไขที่อยู่จัดส่ง + ปักหมุด GPS ปัจจุบัน `CustomerAddressCard`, ติดตาม+ดู OTP, คลังรับออเดอร์ขั้น 2 + รับถุงคืนขั้น 8, แอดมินเคลียร์ถุง/ตรวจสลิป/Audit Trail) |
 | Minimal Enterprise UI, Multi-Script Typography & 9-Language i18n (`web/`) | ✅ | ปรับโฉม UI/Typography แบบ Minimal Enterprise (`Inter` + `Noto Sans Thai/Lao/SC/Arabic/Hebrew` + `tabular-nums`), แทนที่ inline emoji ทั้งหมดด้วย Monochrome SVG Line Icons (`1.75px` stroke), Dynamic `document.title` ตามบทบาท/ภาษา (แก้ปัญหา `<title>` ค้างหน้าไรเดอร์) และระบบสลับภาษา 9 ภาษา (`th`, `en`, `lo`, `ms`, `zh`, `ar`, `de`, `he`, `ru`) พร้อมสลับทิศทาง RTL (`dir="rtl"`) อัตโนมัติสำหรับภาษาอาหรับและฮีบรู |
+| ตั้งค่าเวลาเปิด-ปิดร้านอัตโนมัติ & Busy Mode (`/shop-config`, `/admin/shop-config`) | ✅ | ตาราง `shop_settings` + Drizzle Migration (`0008`), เปิดใช้งานเริ่มต้น `09:00–16:00` เวลาไทย (`Asia/Bangkok`), สิทธิ์ตั้งค่า/กด Busy เฉพาะ `admin`, บล็อกการสั่งซื้อครบทั้ง `POST /orders`, `POST /orders/reorder` (422 `SHOP_CLOSED` / `SHOP_BUSY`), LINE OA (`menu`/`quick_add`/`checkout`/`reorder`), หน้าลูกค้า (`ShopStatusBanner` + disable ปุ่มสั่งซื้อ/สั่งซ้ำ) และแท็บตั้งค่าร้านค้าใน Admin (`AdminShopConfigPanel`) พร้อมแปลครบ 9 ภาษา |
 | Docker Compose production + Caddy HTTPS + backup | ✅ | **Docker image ยังไม่เคย build จริง** |
 
-**ผลทดสอบ:** Backend typecheck 100% + Frontend 42/42 (7 ชุดทดสอบ `vitest`) ผ่านครบ 100%
+**ผลทดสอบ:** Backend typecheck + build + 55/55 unit tests (11 ชุด) + Frontend typecheck + build + 46/46 tests (8 ชุด `vitest`) ผ่านครบ 100% (เพิ่ม `shop-config.e2e.spec.ts` พร้อมรันเมื่อเปิด Docker Postgres)
 
 ## 2. การตัดสินใจที่ทำไปแล้ว
 

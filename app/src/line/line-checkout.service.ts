@@ -6,6 +6,8 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { Db, DB } from '../db/db';
 import { addresses, waterStations } from '../db/schema';
 import { OrdersService } from '../orders/orders.service';
+import { formatShopBlockedLineReply } from '../shop-config/shop-hours';
+import { ShopConfigService } from '../shop-config/shop-config.service';
 import { StationsService } from '../stations/stations.service';
 import { LineCartService } from './line-cart.service';
 import { buildOrderTicketFlex, LineMessage, LineQuickReplyItem } from './line-flex.templates';
@@ -31,9 +33,12 @@ export class LineCheckoutService {
     private readonly bags: BagLedgerService,
     private readonly orders: OrdersService,
     private readonly stations: StationsService,
+    private readonly shopConfig: ShopConfigService,
   ) {}
 
   async startCheckout(customer: User): Promise<LineMessage[]> {
+    const shop = await this.shopConfig.getStatus();
+    if (!shop.canOrder) return [{ type: 'text', text: formatShopBlockedLineReply(shop) }];
     const session = await this.cart.getSession(customer.lineUserId);
     if (!session.items || session.items.length === 0) {
       return [{ type: 'text', text: '🛒 ตะกร้าสินค้าว่างเปล่า กรุณาเลือกสินค้าก่อนสั่งซื้อครับ' }];
@@ -153,6 +158,8 @@ export class LineCheckoutService {
   }
 
   async completeCheckout(customer: User, paymentMethod: 'CASH' | 'PROMPTPAY' | 'CREDIT'): Promise<LineMessage[]> {
+    const shop = await this.shopConfig.getStatus();
+    if (!shop.canOrder) return [{ type: 'text', text: formatShopBlockedLineReply(shop) }];
     const session = await this.cart.getSession(customer.lineUserId);
     const items = session.items ?? [];
     if (items.length === 0) return [{ type: 'text', text: '🛒 ตะกร้าสินค้าว่างเปล่า กรุณาเลือกสินค้าใหม่ครับ' }];
@@ -161,33 +168,21 @@ export class LineCheckoutService {
     if (!addressId) return this.promptNewAddress(customer.lineUserId);
 
     const order = await this.orders.create(customer, {
-      addressId,
-      stationId: session.tempData?.stationId,
+      addressId, stationId: session.tempData?.stationId,
       items: items.map((i) => ({ productId: i.productId, qty: i.qty })),
-      expectBagReturn: session.tempData?.expectBagReturn ?? 0,
-      paymentMethod,
-      autoConfirm: true,
+      expectBagReturn: session.tempData?.expectBagReturn ?? 0, paymentMethod, autoConfirm: true,
     });
     const [addr] = await this.db.select().from(addresses).where(eq(addresses.id, order.addressId)).limit(1);
     const [st] = order.stationId ? await this.db.select().from(waterStations).where(eq(waterStations.id, order.stationId)).limit(1) : [];
     await this.cart.updateState(customer.lineUserId, paymentMethod === 'PROMPTPAY' ? 'AWAITING_SLIP' : null, { pendingOrderId: order.id }, true);
 
     return [buildOrderTicketFlex({
-      orderId: order.id,
-      orderCode: order.code,
-      deliveryOtp: order.deliveryOtp,
-      customerName: customer.name,
-      addressDetail: addr?.detail ?? '-',
-      stationName: st ? `${st.code} · ${st.name}` : undefined,
-      items,
-      totalSatang: order.totalSatang,
-      expectBagReturn: order.expectBagReturn,
-      paymentMethod: order.paymentMethod,
-      promptpayId: this.cfg.PROMPTPAY_ID,
-      promptpayAccountName: this.cfg.PROMPTPAY_ACCOUNT_NAME,
-      publicWebUrl: this.cfg.PUBLIC_WEB_URL,
-      lineUserId: customer.lineUserId,
-      liffId: this.cfg.LINE_LIFF_ID,
+      orderId: order.id, orderCode: order.code, deliveryOtp: order.deliveryOtp,
+      customerName: customer.name, addressDetail: addr?.detail ?? '-',
+      stationName: st ? `${st.code} · ${st.name}` : undefined, items,
+      totalSatang: order.totalSatang, expectBagReturn: order.expectBagReturn, paymentMethod: order.paymentMethod,
+      promptpayId: this.cfg.PROMPTPAY_ID, promptpayAccountName: this.cfg.PROMPTPAY_ACCOUNT_NAME,
+      publicWebUrl: this.cfg.PUBLIC_WEB_URL, lineUserId: customer.lineUserId, liffId: this.cfg.LINE_LIFF_ID,
     })];
   }
 

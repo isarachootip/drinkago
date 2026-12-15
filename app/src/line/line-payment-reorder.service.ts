@@ -5,6 +5,8 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { Db, DB } from '../db/db';
 import { addresses, orderItems, orders, products } from '../db/schema';
 import { OrdersService } from '../orders/orders.service';
+import { formatShopBlockedLineReply } from '../shop-config/shop-hours';
+import { ShopConfigService } from '../shop-config/shop-config.service';
 import { FILE_STORAGE, FileStorage } from '../uploads/storage.interface';
 import { LineCartService } from './line-cart.service';
 import { buildOrderTicketFlex, LineMessage } from './line-flex.templates';
@@ -22,9 +24,12 @@ export class LinePaymentReorderService {
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
     private readonly cart: LineCartService,
     private readonly orders: OrdersService,
+    private readonly shopConfig: ShopConfigService,
   ) {}
 
   async handleQuickReorder(customer: User): Promise<LineMessage[]> {
+    const shop = await this.shopConfig.getStatus();
+    if (!shop.canOrder) return [{ type: 'text', text: formatShopBlockedLineReply(shop) }];
     const order = await this.orders.reorderLast(customer, { autoConfirm: true });
     const [addr] = await this.db.select().from(addresses).where(eq(addresses.id, order.addressId)).limit(1);
     const rows = await this.db

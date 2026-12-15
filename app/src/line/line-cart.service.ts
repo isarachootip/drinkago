@@ -2,11 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { Db, DB } from '../db/db';
 import { LineCartItem, lineCartSessions, LineCartTempData, products } from '../db/schema';
+import { formatShopBlockedLineReply } from '../shop-config/shop-hours';
+import { ShopConfigService } from '../shop-config/shop-config.service';
 import { buildCartFlex, buildProductCarouselFlex, LineMessage } from './line-flex.templates';
 
 @Injectable()
 export class LineCartService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly shopConfig: ShopConfigService,
+  ) {}
 
   async getSession(lineUserId: string) {
     const [existing] = await this.db
@@ -32,6 +37,10 @@ export class LineCartService {
   }
 
   async showMenu(baseUrl: string): Promise<LineMessage[]> {
+    const shop = await this.shopConfig.getStatus();
+    if (!shop.canOrder) {
+      return [{ type: 'text', text: formatShopBlockedLineReply(shop) }];
+    }
     const prods = await this.db.select().from(products).where(eq(products.active, true)).orderBy(asc(products.id));
     if (prods.length === 0) {
       return [{ type: 'text', text: 'ขณะนี้ยังไม่มีรายการสินค้าพร้อมจำหน่ายครับ 🙏' }];
@@ -43,6 +52,10 @@ export class LineCartService {
   }
 
   async addItem(lineUserId: string, productId: number): Promise<LineMessage[]> {
+    const shop = await this.shopConfig.getStatus();
+    if (!shop.canOrder) {
+      return [{ type: 'text', text: formatShopBlockedLineReply(shop) }];
+    }
     const [prod] = await this.db
       .select()
       .from(products)
@@ -76,6 +89,10 @@ export class LineCartService {
   }
 
   async changeQty(lineUserId: string, productId: number, delta: 1 | -1): Promise<LineMessage[]> {
+    if (delta > 0) {
+      const shop = await this.shopConfig.getStatus();
+      if (!shop.canOrder) return [{ type: 'text', text: formatShopBlockedLineReply(shop) }];
+    }
     const session = await this.getSession(lineUserId);
     const items: LineCartItem[] = [...(session.items ?? [])];
     const idx = items.findIndex((i) => i.productId === productId);

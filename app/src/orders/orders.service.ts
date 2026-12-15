@@ -8,6 +8,7 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { Db, DB, DbOrTx } from '../db/db';
 import { addresses, orderEvents, orderItems, orders, payments, products, users, waterStations } from '../db/schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ShopConfigService } from '../shop-config/shop-config.service';
 import { StationsService } from '../stations/stations.service';
 import { ActorRole, assertTransition, Evidence, OrderStatus } from './order-state-machine';
 
@@ -41,6 +42,7 @@ export class OrdersService {
     private readonly bags: BagLedgerService,
     private readonly notify: NotificationsService,
     private readonly stations: StationsService,
+    private readonly shopConfig: ShopConfigService,
   ) {}
 
   // ---------------------------------------------------------------- แกนกลาง
@@ -99,6 +101,7 @@ export class OrdersService {
   async create(customer: User, input: CreateOrderInput): Promise<Order> {
     if (input.items.length === 0) throw new DomainError(400, 'EMPTY_ORDER', 'ต้องมีสินค้าอย่างน้อย 1 รายการ');
     return this.db.transaction(async (tx) => {
+      await this.shopConfig.assertAcceptingOrders(tx);
       const [addr] = await tx.select().from(addresses).where(and(eq(addresses.id, input.addressId), eq(addresses.userId, customer.id)));
       if (!addr) throw new DomainError(404, 'ADDRESS_NOT_FOUND', 'ไม่พบที่อยู่นี้');
 
@@ -182,6 +185,7 @@ export class OrdersService {
 
   /** สั่งซ้ำ 1 คลิก: คัดลอกรายการของออเดอร์ล่าสุด ใช้ราคาปัจจุบัน */
   async reorderLast(customer: User, opts: { expectBagReturn?: number; addressId?: string; stationId?: number; autoConfirm?: boolean }) {
+    await this.shopConfig.assertAcceptingOrders();
     const [last] = await this.db.select().from(orders).where(eq(orders.customerId, customer.id)).orderBy(desc(orders.createdAt)).limit(1);
     if (!last) throw new DomainError(404, 'NO_PREVIOUS_ORDER', 'ยังไม่มีออเดอร์ก่อนหน้า');
     const items = await this.db.select().from(orderItems).where(eq(orderItems.orderId, last.id));

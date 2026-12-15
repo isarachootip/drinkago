@@ -61,6 +61,7 @@ test/                            unit + e2e
 | ยอดถุงขั้น 7 ≠ ขั้น 8 → ไม่ปิดงาน แจ้งแอดมิน | `orders.service.ts` |
 | แจ้งเตือนบันทึกใน transaction เดียวกับสถานะ แล้วค่อยส่ง (ไม่หาย ไม่ส่งก่อนบันทึก) | `notifications.service.ts` |
 | คำสั่งเปลี่ยนสถานะรองรับ `Idempotency-Key` (กดซ้ำไม่เบิ้ล, ข้อมูลเปลี่ยน = 422) | `common/idempotency.interceptor.ts` |
+| บล็อกการสั่งซื้อเมื่ออยู่นอกเวลาทำการ (ค่าเริ่มต้น `09:00–16:00` เวลาไทย) หรือเปิด Busy Mode (ตอบ 422 `SHOP_CLOSED` / `SHOP_BUSY`) | `shop-config/shop-hours.ts`, `orders.service.ts` |
 
 ## API
 
@@ -76,6 +77,8 @@ test/                            unit + e2e
 | GET | `/me/bags` | customer | ยอดถุงค้าง + ประวัติ |
 | GET | `/products` | ทุกบทบาท | รายการสินค้าที่เปิดขาย |
 | GET | `/payment-config` | ทุกบทบาท (Public) | ข้อมูลบัญชีรับชำระ PromptPay ต้นแบบ (`อิศระ ชูทิพย์` · `0636395619`) |
+| GET | `/shop-config` | ทุกบทบาท (Public) | เวลาเปิด-ปิดร้านอัตโนมัติ (ค่าเริ่มต้น `09:00–16:00` เวลาไทย), สถานะ Busy Mode และสถานะรับออเดอร์ปัจจุบัน |
+| PATCH | `/admin/shop-config` | admin | ตั้งค่าเวลาเปิด-ปิดอัตโนมัติ, เปิด/ปิด Busy Mode และแก้ไขข้อความแจ้งลูกค้าเมื่อปิดรับ |
 | GET/POST/PATCH/DELETE | `/admin/products`, `/admin/products/:id` | warehouse, admin | บริหารจัดการ Product Master (SKU/ชื่อ/ราคา/ถุงคืน/รูปภาพสไตล์ ODM + Hard/Soft Delete) |
 | GET | `/events?window=` | ทุกบทบาท (Public) | รายการตารางกิจกรรมพบปะทีม `ilife` ที่เปิดแสดงผล (รองรับ `window=30d` กรองเฉพาะกิจกรรมตั้งแต่วันนี้ถึงอีก 30 วันข้างหน้า เรียงงานใกล้สุดขึ้นก่อน หรือ `window=all`) |
 | GET/POST/PATCH/DELETE | `/admin/events`, `/admin/events/:id` | warehouse, admin | จัดการตารางกิจกรรมพบปะ (วัน/เวลา/สถานที่/เบอร์โทร/พิกัดแผนที่ Google Maps) |

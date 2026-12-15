@@ -25,6 +25,8 @@ import { LineWebhookController } from './line/line-webhook.controller';
 import { NotificationsService } from './notifications/notifications.service';
 import { OrdersController, RiderController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
+import { ShopConfigController } from './shop-config/shop-config.controller';
+import { ShopConfigService } from './shop-config/shop-config.service';
 import { StationsController } from './stations/stations.controller';
 import { StationsService } from './stations/stations.service';
 import { LocalStorageService } from './uploads/local-storage.service';
@@ -61,6 +63,7 @@ export class AppModule {
         MeetupEventsController,
         OrdersController,
         RiderController,
+        ShopConfigController,
         StationsController,
         LineWebhookController,
         UploadsController,
@@ -69,6 +72,7 @@ export class AppModule {
         BagLedgerService,
         LineAuthService,
         MeetupEventsService,
+        ShopConfigService,
         StationsService,
         NotificationsService,
         OrdersService,

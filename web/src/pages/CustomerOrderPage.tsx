@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { customerApi } from '../api/role-api';
+import { ShopConfig, shopConfigApi } from '../api/shop-config-api';
 import { BagSummary, CustomerAddress, formatBaht, Product, StaffOrder, SuggestedStation } from '../api/schemas';
 import { CustomerAddressCard } from '../components/CustomerAddressCard';
 import { CustomerProductCartList } from '../components/CustomerProductCartList';
@@ -7,6 +8,7 @@ import { IconCheck, IconPackage } from '../components/icons/ActionIcons';
 import { IconCalendar, IconDroplet, IconMapPin } from '../components/icons/Icons';
 import { LineBanner } from '../components/LineBanner';
 import { PromptPayQrCard } from '../components/PromptPayQrCard';
+import { ShopStatusBanner } from '../components/ShopStatusBanner';
 import { pickPreferredAddress } from '../domain/navigation';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -26,20 +28,22 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
   const [regName, setRegName] = useState('คุณสมใจ');
   const [regPhone, setRegPhone] = useState('0812345678');
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
-  const [selectedAddrId, setSelectedAddrId] = useState<string>('');
+  const [selectedAddrId, setSelectedAddrId] = useState('');
   const [suggestedStations, setSuggestedStations] = useState<SuggestedStation[]>([]);
-  const [selectedStationId, setSelectedStationId] = useState<number | undefined>(undefined);
+  const [selectedStationId, setSelectedStationId] = useState<number | undefined>();
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<Record<number, number>>({});
   const [bags, setBags] = useState<BagSummary>({ balance: 0, history: [] });
   const [hasReturnBag, setHasReturnBag] = useState(false);
   const [returnBagQty, setReturnBagQty] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'PROMPTPAY' | 'CREDIT'>('CASH');
-  const [creditLimitSatang, setCreditLimitSatang] = useState<number>(100000);
+  const [creditLimitSatang, setCreditLimitSatang] = useState(100000);
   const [lastOrder, setLastOrder] = useState<StaffOrder | null>(null);
+  const [shopConfig, setShopConfig] = useState<ShopConfig | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = useCallback(async () => {
+    void shopConfigApi.getPublic().then(setShopConfig).catch(() => {});
     try {
       const me = await customerApi.getMe(customerUser);
       setRegisteredName(me.name); setCreditLimitSatang(me.creditLimitSatang ?? 100000); setNeedsRegister(false);
@@ -65,31 +69,26 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault(); setSubmitting(true);
-    try {
-      await customerApi.register({ name: regName.trim(), phone: regPhone.trim() }, customerUser);
-      onNotify('ลงทะเบียนและยอมรับ PDPA เรียบร้อย'); await loadData();
-    } catch (err) { onNotify(err instanceof Error ? err.message : 'ลงทะเบียนไม่สำเร็จ'); }
+    try { await customerApi.register({ name: regName.trim(), phone: regPhone.trim() }, customerUser); onNotify('ลงทะเบียนและยอมรับ PDPA เรียบร้อย'); await loadData(); }
+    catch (err) { onNotify(err instanceof Error ? err.message : 'ลงทะเบียนไม่สำเร็จ'); }
     finally { setSubmitting(false); }
   };
   const totalSatang = products.reduce((sum, p) => sum + (cart[p.id] ?? 0) * p.priceSatang, 0);
-
+  const orderBlocked = Boolean(shopConfig && !shopConfig.canOrder);
   const handlePlaceOrder = async () => {
+    if (orderBlocked && shopConfig) return onNotify(shopConfig.message);
     const items = Object.entries(cart).map(([id, qty]) => ({ productId: Number(id), qty })).filter((i) => i.qty > 0);
     if (items.length === 0) return onNotify('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ');
     setSubmitting(true);
-    try {
-      const order = await customerApi.createOrder({ addressId: selectedAddrId, stationId: selectedStationId, items, expectBagReturn: hasReturnBag ? returnBagQty : 0, paymentMethod, autoConfirm: true }, customerUser);
-      onNotify(`สั่งซื้อสำเร็จ #${order.code}`); onOrderCreated(order.id);
-    } catch (err) { onNotify(err instanceof Error ? err.message : 'สั่งซื้อไม่สำเร็จ'); }
+    try { const order = await customerApi.createOrder({ addressId: selectedAddrId, stationId: selectedStationId, items, expectBagReturn: hasReturnBag ? returnBagQty : 0, paymentMethod, autoConfirm: true }, customerUser); onNotify(`สั่งซื้อสำเร็จ #${order.code}`); onOrderCreated(order.id); }
+    catch (err) { onNotify(err instanceof Error ? err.message : 'สั่งซื้อไม่สำเร็จ'); void shopConfigApi.getPublic().then(setShopConfig).catch(() => {}); }
     finally { setSubmitting(false); }
   };
-
   const handleReorder = async () => {
+    if (orderBlocked && shopConfig) return onNotify(shopConfig.message);
     setSubmitting(true);
-    try {
-      const order = await customerApi.reorder({ expectBagReturn: hasReturnBag ? returnBagQty : 0, addressId: selectedAddrId, stationId: selectedStationId }, customerUser);
-      onNotify(`สั่งซ้ำสำเร็จ #${order.code}`); onOrderCreated(order.id);
-    } catch (err) { onNotify(err instanceof Error ? err.message : 'สั่งซ้ำไม่สำเร็จ'); }
+    try { const order = await customerApi.reorder({ expectBagReturn: hasReturnBag ? returnBagQty : 0, addressId: selectedAddrId, stationId: selectedStationId }, customerUser); onNotify(`สั่งซ้ำสำเร็จ #${order.code}`); onOrderCreated(order.id); }
+    catch (err) { onNotify(err instanceof Error ? err.message : 'สั่งซ้ำไม่สำเร็จ'); void shopConfigApi.getPublic().then(setShopConfig).catch(() => {}); }
     finally { setSubmitting(false); }
   };
 
@@ -137,6 +136,7 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
           </div>
         </div>
         <LineBanner customerUser={customerUser} />
+        <ShopStatusBanner config={shopConfig} />
         <CustomerAddressCard addresses={addresses} activeAddr={activeAddr} onSelectAddress={(id) => void handleSelectAddress(id)} onSaveNewAddress={handleSaveNewAddress} onNotify={onNotify} />
         {suggestedStations.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', border: '1px solid #E2E8F0', borderRadius: 12, background: '#F8FAFC' }}>
@@ -159,7 +159,7 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
             <div style={{ flex: 1, fontSize: 13, color: '#334155' }}>
               <strong style={{ color: '#0F172A' }}>{t('custLastOrderLabel', { code: lastOrder.code })}</strong> · <span className="dg-num">{formatBaht(lastOrder.totalSatang)}</span> ({lastOrder.status})
             </div>
-            <button type="button" onClick={handleReorder} disabled={submitting} style={{ minHeight: 34, padding: '0 14px', border: '1px solid #CBD5E1', borderRadius: 8, background: '#F8FAFC', color: '#0F172A', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{t('custReorderBtn')}</button>
+            <button type="button" onClick={handleReorder} disabled={submitting || orderBlocked} style={{ minHeight: 34, padding: '0 14px', border: '1px solid #CBD5E1', borderRadius: 8, background: orderBlocked ? '#E2E8F0' : '#F8FAFC', color: orderBlocked ? '#94A3B8' : '#0F172A', fontSize: 12, fontWeight: 600, cursor: orderBlocked ? 'not-allowed' : 'pointer' }}>{t('custReorderBtn')}</button>
           </div>
         )}
 
@@ -187,9 +187,9 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
           <span style={{ fontSize: 12, color: '#64748B' }}>{t('custTotalLabel')}</span>
           <span className="dg-num" style={{ fontSize: 20, fontWeight: 700, color: '#0F172A' }}>{formatBaht(totalSatang)}</span>
         </div>
-        <button type="button" onClick={handlePlaceOrder} disabled={submitting} className="dg-btn-icon" style={{ flex: 1, minHeight: 48, border: 'none', borderRadius: 10, background: '#0F172A', color: '#FFFFFF', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+        <button type="button" onClick={handlePlaceOrder} disabled={submitting || orderBlocked} className="dg-btn-icon" style={{ flex: 1, minHeight: 48, border: 'none', borderRadius: 10, background: orderBlocked ? '#94A3B8' : '#0F172A', color: '#FFFFFF', fontSize: 15, fontWeight: 600, cursor: orderBlocked ? 'not-allowed' : 'pointer' }}>
           <IconCheck size={16} />
-          <span>{submitting ? t('custOrdering') : t('custConfirmOrderBtn')}</span>
+          <span>{orderBlocked ? (shopConfig?.status === 'BUSY' ? t('shopOrderBlockedBusyBtn') : t('shopOrderBlockedClosedBtn')) : submitting ? t('custOrdering') : t('custConfirmOrderBtn')}</span>
         </button>
       </div>
     </div>

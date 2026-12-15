@@ -54,6 +54,7 @@ beforeAll(async () => {
   app = mod.createNestApplication({ logger: false, rawBody: true });
   await app.init();
   server = app.getHttpServer();
+  await request(server).patch('/admin/shop-config').set('x-dev-user', 'dev-admin').send({ autoScheduleEnabled: false, busyMode: false }).expect(200);
 });
 
 afterAll(async () => {
