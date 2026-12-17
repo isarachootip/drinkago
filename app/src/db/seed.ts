@@ -3,7 +3,7 @@ import 'dotenv/config';
  * ข้อมูลตั้งต้นสำหรับพัฒนาและทดสอบ (ราคาเป็นค่าตัวอย่าง แก้ได้ใน Back Office ภายหลัง)
  * ผู้ใช้ทดสอบเข้าระบบด้วย header x-dev-user: <lineUserId> ในโหมด AUTH_MODE=dev
  */
-import { eq, sql } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import { hashPassword } from '../common/password';
 import { runOneTimeOrderReset } from '../orders/order-reset';
 import { createDb } from './db';
@@ -12,6 +12,11 @@ import { SAMPLE_STATIONS } from './seed-stations';
 import { inferStationRegion } from '../stations/station-regions';
 
 export { SAMPLE_STATIONS };
+
+const SYSADMIN_BOOTSTRAP_KEY = 'bootstrap_sysadmin_2026_v1';
+/** Pre-computed salted scrypt hash (ห้ามเก็บ plaintext password ในโค้ด) */
+const SYSADMIN_PASSWORD_HASH =
+  'fc4d60d7c191949b9a0bbdedc3208def:54e672d05813c1c26f052fbebf1e5301de18fff583585ff540fb4dbe00d29436d4d5a09714d3c34715a2c0c1e4d52cb2f020190131a7d928e55ce3ff76632573';
 
 export const DEV_USERS = [
   { lineUserId: 'dev-admin', username: 'admin', passwordHash: hashPassword('admin1234'), role: 'admin' as const, name: 'แอดมินทดสอบ' },
@@ -105,6 +110,35 @@ export async function seed(url: string) {
       await db.execute(sql`
         INSERT INTO system_migrations_log (key) VALUES ('backfill_station_regions_v1') ON CONFLICT (key) DO NOTHING
       `);
+    }
+
+    const sysadminBootstrapped = await db.execute<{ key: string }>(
+      sql`SELECT key FROM system_migrations_log WHERE key = ${SYSADMIN_BOOTSTRAP_KEY} LIMIT 1`,
+    );
+    if (sysadminBootstrapped.rows.length === 0) {
+      const [existingSys] = await db
+        .select()
+        .from(users)
+        .where(or(eq(users.username, 'sysadmin'), eq(users.lineUserId, 'sysadmin')))
+        .limit(1);
+      if (existingSys) {
+        await db
+          .update(users)
+          .set({ username: 'sysadmin', role: 'admin', active: true, passwordHash: SYSADMIN_PASSWORD_HASH })
+          .where(eq(users.id, existingSys.id));
+      } else {
+        await db.insert(users).values({
+          lineUserId: 'sysadmin',
+          username: 'sysadmin',
+          passwordHash: SYSADMIN_PASSWORD_HASH,
+          role: 'admin',
+          name: 'ผู้ดูแลระบบ (SysAdmin)',
+          active: true,
+        });
+      }
+      await db.execute(
+        sql`INSERT INTO system_migrations_log (key) VALUES (${SYSADMIN_BOOTSTRAP_KEY}) ON CONFLICT (key) DO NOTHING`,
+      );
     }
 
     const [admin] = await db.select().from(users).where(eq(users.lineUserId, 'dev-admin')).limit(1);
