@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { th } from './locales/th';
+import type { VoiceTranslationKey } from './voice-locales';
 
 export const LOCALE_CODES = ['th', 'en', 'lo', 'ms', 'zh', 'ar', 'de', 'he', 'ru'] as const;
 
@@ -27,5 +28,7 @@ export const LOCALE_META: Record<LocaleCode, LocaleMeta> = {
   ru: { code: 'ru', shortLabel: 'RU', nativeName: 'Русский', englishName: 'Russian', dir: 'ltr' },
 };
 
-export type TranslationKey = keyof typeof th;
-export type TranslationDict = Record<TranslationKey, string>;
+export type CoreTranslationKey = keyof typeof th;
+export type TranslationKey = CoreTranslationKey | VoiceTranslationKey;
+export type TranslationDict = Record<CoreTranslationKey, string>;
+export type FullTranslationDict = Record<TranslationKey, string>;

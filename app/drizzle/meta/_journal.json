@@ -64,6 +64,13 @@
       "when": 1797330573751,
       "tag": "0008_robust_virginia_dare",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797489064278,
+      "tag": "0009_lovely_machine_man",
+      "breakpoints": true
     }
   ]
 }

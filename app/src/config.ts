@@ -35,6 +35,10 @@ const schema = z.object({
   PROMPTPAY_ID: z.string().default('0636395619'),
   /** ชื่อบัญชี PromptPay สำหรับแสดงในใบสรุปคำสั่งซื้อ */
   PROMPTPAY_ACCOUNT_NAME: z.string().default('อิศระ ชูทิพย์'),
+  /** Google Gemini API Key (Fallback กรณีไม่ได้ตั้งค่าผ่านหน้า Admin) */
+  GEMINI_API_KEY: z.string().optional(),
+  /** คีย์สำหรับเข้ารหัส Gemini API Key ในฐานข้อมูล (Fallback ไป DEV_AUTH_KEY / DATABASE_URL) */
+  VOICE_ENCRYPTION_KEY: z.string().optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;

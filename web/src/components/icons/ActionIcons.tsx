@@ -126,3 +126,10 @@ export const IconPackage: React.FC<IconProps> = ({ size = 16, className, style }
     <path d="M12 22V12" />
   </svg>
 );
+
+export const IconX: React.FC<IconProps> = ({ size = 15, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+);

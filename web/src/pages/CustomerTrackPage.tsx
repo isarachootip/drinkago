@@ -5,6 +5,7 @@ import { IconArrowLeft, IconCheckCircle } from '../components/icons/ActionIcons'
 import { IconBag } from '../components/icons/Icons';
 import { LineBanner } from '../components/LineBanner';
 import { PromptPayQrCard } from '../components/PromptPayQrCard';
+import { VoiceAssistantWidget } from '../components/voice/VoiceAssistantWidget';
 import { FLOW_STEPS, pickDefaultTrackedOrderId, shouldShowCustomerOtp } from '../domain/customer-track';
 import { uploadSelectedOrDemoPhoto } from '../domain/photo-picker';
 import { canCustomerCancelOrder } from '../domain/session-gate';
@@ -182,6 +183,7 @@ export const CustomerTrackPage: React.FC<Props> = ({ customerUser, initialOrderI
           </>
         )}
       </div>
+      <VoiceAssistantWidget customerUser={customerUser} bagBalance={bags.balance} onNotify={onNotify} />
     </div>
   );
 };

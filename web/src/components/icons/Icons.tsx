@@ -133,3 +133,33 @@ export const IconLineChat: React.FC<IconProps> = ({ size = 16, className, style 
     <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
   </svg>
 );
+
+export const IconMic: React.FC<IconProps> = ({ size = 16, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <rect x="9" y="2" width="6" height="12" rx="3" />
+    <path d="M5 10a7 7 0 0 0 14 0" />
+    <line x1="12" y1="17" x2="12" y2="22" />
+    <line x1="8" y1="22" x2="16" y2="22" />
+  </svg>
+);
+
+export const IconSend: React.FC<IconProps> = ({ size = 15, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <line x1="22" y1="2" x2="11" y2="13" />
+    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+  </svg>
+);
+
+export const IconPhoneOff: React.FC<IconProps> = ({ size = 15, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07" />
+    <path d="M6.59 6.59A19.79 19.79 0 0 1 3 4.11 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
+    <line x1="2" y1="2" x2="22" y2="22" />
+  </svg>
+);
+
+export const IconMinimize: React.FC<IconProps> = ({ size = 15, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);

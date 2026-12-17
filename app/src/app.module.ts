@@ -32,6 +32,10 @@ import { StationsService } from './stations/stations.service';
 import { LocalStorageService } from './uploads/local-storage.service';
 import { FILE_STORAGE } from './uploads/storage.interface';
 import { UploadsController } from './uploads/uploads.controller';
+import { VoiceConfigService } from './voice/voice-config.service';
+import { VoiceController } from './voice/voice.controller';
+import { DefaultVoiceGeminiClient, VOICE_GEMINI_CLIENT } from './voice/voice-gemini.client';
+import { VoiceSessionService } from './voice/voice-session.service';
 
 @Controller('health')
 class HealthController {
@@ -67,6 +71,7 @@ export class AppModule {
         StationsController,
         LineWebhookController,
         UploadsController,
+        VoiceController,
       ],
       providers: [
         BagLedgerService,
@@ -81,8 +86,11 @@ export class AppModule {
         LinePaymentReorderService,
         LineRichMenuService,
         LineStatusService,
+        VoiceConfigService,
+        VoiceSessionService,
         IdempotencyService,
         IdempotencyInterceptor,
+        { provide: VOICE_GEMINI_CLIENT, useClass: DefaultVoiceGeminiClient },
         { provide: FILE_STORAGE, useClass: LocalStorageService },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

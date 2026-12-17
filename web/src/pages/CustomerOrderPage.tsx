@@ -9,6 +9,7 @@ import { IconCalendar, IconDroplet, IconMapPin } from '../components/icons/Icons
 import { LineBanner } from '../components/LineBanner';
 import { PromptPayQrCard } from '../components/PromptPayQrCard';
 import { ShopStatusBanner } from '../components/ShopStatusBanner';
+import { VoiceAssistantWidget } from '../components/voice/VoiceAssistantWidget';
 import { pickPreferredAddress } from '../domain/navigation';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -192,6 +193,7 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
           <span>{orderBlocked ? (shopConfig?.status === 'BUSY' ? t('shopOrderBlockedBusyBtn') : t('shopOrderBlockedClosedBtn')) : submitting ? t('custOrdering') : t('custConfirmOrderBtn')}</span>
         </button>
       </div>
+      <VoiceAssistantWidget customerUser={customerUser} products={products} cartState={{ cart, hasReturnBag, returnBagQty }} bagBalance={bags.balance} onUpdateCartState={(next) => { setCart(next.cart); setHasReturnBag(next.hasReturnBag); setReturnBagQty(next.returnBagQty); }} onOpenTrack={onGoTrack} onNotify={onNotify} />
     </div>
   );
 };

@@ -7,7 +7,9 @@ import { ms } from './locales/ms';
 import { ru } from './locales/ru';
 import { th } from './locales/th';
 import { zh } from './locales/zh';
+import { VOICE_LOCALES } from './voice-locales';
 import {
+  FullTranslationDict,
   LOCALE_CODES,
   LOCALE_META,
   LocaleCode,
@@ -19,6 +21,7 @@ import {
 } from './types';
 
 export {
+  type FullTranslationDict,
   LOCALE_CODES,
   LOCALE_META,
   localeCodeSchema,
@@ -31,16 +34,16 @@ export {
 
 export const LOCALE_STORAGE_KEY = 'drinkgo.locale';
 
-export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
-  th,
-  en,
-  lo,
-  ms,
-  zh,
-  ar,
-  de,
-  he,
-  ru,
+export const TRANSLATIONS: Record<LocaleCode, FullTranslationDict> = {
+  th: { ...th, ...VOICE_LOCALES.th },
+  en: { ...en, ...VOICE_LOCALES.en },
+  lo: { ...lo, ...VOICE_LOCALES.lo },
+  ms: { ...ms, ...VOICE_LOCALES.ms },
+  zh: { ...zh, ...VOICE_LOCALES.zh },
+  ar: { ...ar, ...VOICE_LOCALES.ar },
+  de: { ...de, ...VOICE_LOCALES.de },
+  he: { ...he, ...VOICE_LOCALES.he },
+  ru: { ...ru, ...VOICE_LOCALES.ru },
 };
 
 export function getLocaleDirection(locale: LocaleCode): TextDirection {
