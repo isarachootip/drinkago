@@ -26,6 +26,7 @@ import { CustomerEventsPage } from './pages/CustomerEventsPage';
 import { CustomerOrderPage } from './pages/CustomerOrderPage';
 import { CustomerStationsPage } from './pages/CustomerStationsPage';
 import { CustomerTrackPage } from './pages/CustomerTrackPage';
+import { CustomerVoicePage } from './pages/CustomerVoicePage';
 import { RiderJobsPage } from './pages/RiderJobsPage';
 import { RiderPodPage } from './pages/RiderPodPage';
 
@@ -39,7 +40,7 @@ export const App: React.FC = () => {
   const [showStaffLogin, setShowStaffLogin] = useState<boolean>(() => shouldOpenStaffLoginInitially());
   const [showTraining, setShowTraining] = useState<boolean>(false);
   const [adminViewTab, setAdminViewTab] = useState<AppRoleTab>('admin');
-  const [custScreen, setCustScreen] = useState<'shop' | 'track' | 'stations' | 'events'>(() => resolveInitialQueryTab() ?? 'shop');
+  const [custScreen, setCustScreen] = useState<'shop' | 'track' | 'stations' | 'events' | 'voice'>(() => resolveInitialQueryTab() ?? 'shop');
   const [trackedOrderId, setTrackedOrderId] = useState<string | null>(() => resolveInitialOrderId());
   const [liffChecking, setLiffChecking] = useState<boolean>(() => shouldRequireEntryGate({ hostname: window.location.hostname, hasLineToken: custSession.hasLineToken, hasStaffSession: Boolean(staffSession), demoUnlocked }));
   const [settings, setSettings] = useState<DevAuthSettings>(() => loadDevSettings());
@@ -129,7 +130,9 @@ export const App: React.FC = () => {
         <ProductionEntryGate onOpenStaffLogin={() => setShowStaffLogin(true)} onUnlockDemo={() => { unlockDemoMode(); setDemoUnlocked(true); }} onNotify={showNotice} />
       ) : (
         <>
-          {activeTab === 'customer' && (custScreen === 'events' ? (
+          {activeTab === 'customer' && (custScreen === 'voice' ? (
+            <CustomerVoicePage key={customerUser} customerUser={customerUser} onGoShop={() => setCustScreen('shop')} onGoTrack={() => setCustScreen('track')} onNotify={showNotice} />
+          ) : custScreen === 'events' ? (
             <CustomerEventsPage initialViewMode={resolveInitialEventsViewMode()} onNotify={showNotice} />
           ) : custScreen === 'stations' ? (
             <CustomerStationsPage initialRegion={resolveInitialRegionParam()} onBackToShop={() => setCustScreen('shop')} onNotify={showNotice} />

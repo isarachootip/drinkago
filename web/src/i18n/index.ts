@@ -127,11 +127,13 @@ export function translate(
 export function resolveDocumentTitle(
   locale: LocaleCode,
   activeTab: 'customer' | 'rider' | 'admin',
-  custScreen: 'shop' | 'track' | 'stations' | 'events' = 'shop',
+  custScreen: 'shop' | 'track' | 'stations' | 'events' | 'voice' = 'shop',
 ): string {
   if (activeTab === 'rider') return translate(locale, 'titleRiderJobs');
   if (activeTab === 'admin') return translate(locale, 'titleAdmin');
   switch (custScreen) {
+    case 'voice':
+      return translate(locale, 'voiceTabSpeak') + ' · Drink&Go';
     case 'events':
       return translate(locale, 'titleCustomerEvents');
     case 'stations':

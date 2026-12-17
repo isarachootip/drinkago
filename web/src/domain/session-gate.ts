@@ -40,7 +40,7 @@ export function loadLineToken(): string | null {
   }
 }
 
-const ALLOWED_QUERY_TABS = new Set(['events', 'shop', 'stations', 'track']);
+const ALLOWED_QUERY_TABS = new Set(['events', 'shop', 'stations', 'track', 'voice']);
 const PUBLIC_DISCOVERY_TABS = new Set(['events', 'stations']);
 const SAFE_ORDER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -64,9 +64,9 @@ function extractQueryParam(key: string, search?: string): string | null {
   }
 }
 
-export function resolveInitialQueryTab(search?: string): 'events' | 'shop' | 'stations' | 'track' | null {
+export function resolveInitialQueryTab(search?: string): 'events' | 'shop' | 'stations' | 'track' | 'voice' | null {
   const val = extractQueryParam('tab', search)?.toLowerCase();
-  return val && ALLOWED_QUERY_TABS.has(val) ? (val as 'events' | 'shop' | 'stations' | 'track') : null;
+  return val && ALLOWED_QUERY_TABS.has(val) ? (val as 'events' | 'shop' | 'stations' | 'track' | 'voice') : null;
 }
 
 export function resolveInitialOrderId(search?: string): string | null {

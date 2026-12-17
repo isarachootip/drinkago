@@ -26,7 +26,7 @@ export interface UpdateVoiceConfigInput {
 }
 
 export interface PublicVoiceConfig {
-  enabled: boolean; lineEnabled: boolean; webEnabled: boolean; ready: boolean;
+  enabled: boolean; lineEnabled: boolean; webEnabled: boolean; liffVoiceEnabled: boolean; ready: boolean;
   botName: string; maxDurationSec: number; silenceTimeoutSec: number;
 }
 
@@ -115,6 +115,7 @@ export class VoiceConfigService {
       enabled: row.enabled && row.webEnabled && ready,
       lineEnabled: row.enabled && row.lineEnabled && ready,
       webEnabled: row.webEnabled,
+      liffVoiceEnabled: row.enabled && (row.lineEnabled || row.webEnabled) && ready,
       ready,
       botName: row.botName,
       maxDurationSec: row.maxDurationSec,

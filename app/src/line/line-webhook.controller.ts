@@ -100,7 +100,7 @@ export class LineWebhookController {
     if (ev.type === 'postback') {
       const params = new URLSearchParams(ev.postback?.data ?? '');
       const action = params.get('action');
-      if (action === 'menu') return this.cart.showMenu(this.cfg.PUBLIC_WEB_URL);
+      if (action === 'menu') return this.withVoiceChip(customer, await this.cart.showMenu(this.cfg.PUBLIC_WEB_URL));
       if (action === 'events') return [buildMeetupEventsFlex(await this.eventsService.listPublic({ window: '30d' }), this.cfg.PUBLIC_WEB_URL, customer.lineUserId)];
       if (action === 'find_stations') return this.replyStationDiscovery(customer);
       if (action === 'stations_by_region') return this.replyStationDiscovery(customer, params.get('region'));
@@ -129,7 +129,8 @@ export class LineWebhookController {
       }
       if (action === 'cancel_order') return this.checkout.cancelOrderFromLine(customer, params.get('orderId') ?? '');
       if (action === 'reorder') return this.paymentReorder.handleQuickReorder(customer);
-      if (action === 'status') return [await this.statusService.buildStatusFlex(customer)];
+      if (action === 'voice_call') return this.lineVoiceAi ? this.lineVoiceAi.buildLaunchCard(customer) : [];
+      if (action === 'status') return this.withVoiceChip(customer, [await this.statusService.buildStatusFlex(customer)]);
     }
 
     if (ev.type === 'message' && ev.message) {
@@ -142,9 +143,7 @@ export class LineWebhookController {
         return [buildStationsCarouselFlex(nearest.slice(0, 6), { subtitle: 'ตู้เติมน้ำที่ใกล้คุณที่สุด', publicWebUrl: this.cfg.PUBLIC_WEB_URL, lineUserId: customer.lineUserId })];
       }
       if (ev.message.type === 'image') return this.paymentReorder.handleSlipImage(customer, ev.message.id ?? 'img');
-      if (ev.message.type === 'audio') {
-        return this.lineVoiceAi ? this.lineVoiceAi.handleAudioMessage(customer, ev.message.id ?? '') : [];
-      }
+      if (ev.message.type === 'audio') return this.lineVoiceAi ? this.lineVoiceAi.handleAudioMessage(customer, ev.message.id ?? '') : [];
       if (ev.message.type === 'text') {
         const text = (ev.message.text ?? '').trim();
         if (/^(ยกเลิก|ล้างตะกร้า|cancel)$/i.test(text)) return this.cart.clearCart(customer.lineUserId);
@@ -157,8 +156,9 @@ export class LineWebhookController {
           const m = /โอน|promptpay/i.test(text) ? 'PROMPTPAY' : /เครดิต|credit/i.test(text) ? 'CREDIT' : 'CASH';
           return this.checkout.completeCheckout(customer, m);
         }
-        if (/^(เมนู|สั่งน้ำ|สั่งน้ำดื่ม|สั่งซื้อ|ส่งใบสั่งซื้อ|menu)$/i.test(text)) return this.cart.showMenu(this.cfg.PUBLIC_WEB_URL);
-        if (/^(ติดตามสถานะ|บริการของเรา|สถานะ|เช็คสถานะ|otp|ถุงค้าง)$/i.test(text)) return [await this.statusService.buildStatusFlex(customer)];
+        if (/^(โทรคุย|คุยเสียง|คุยเสียงสด|คุยกับบอท|สั่งด้วยเสียง|โทรหาบอท|voice|call)$/i.test(text) && this.lineVoiceAi) return this.lineVoiceAi.buildLaunchCard(customer);
+        if (/^(เมนู|สั่งน้ำ|สั่งน้ำดื่ม|สั่งซื้อ|ส่งใบสั่งซื้อ|menu)$/i.test(text)) return this.withVoiceChip(customer, await this.cart.showMenu(this.cfg.PUBLIC_WEB_URL));
+        if (/^(ติดตามสถานะ|บริการของเรา|สถานะ|เช็คสถานะ|otp|ถุงค้าง)$/i.test(text)) return this.withVoiceChip(customer, [await this.statusService.buildStatusFlex(customer)]);
         if (/^(ตะกร้า|cart|สรุป)$/i.test(text)) return this.cart.viewCart(customer.lineUserId);
         if (/กิจกรรม|กิจกรรมพบปะ|ตารางกิจกรรม|event/i.test(text)) return [buildMeetupEventsFlex(await this.eventsService.listPublic({ window: '30d' }), this.cfg.PUBLIC_WEB_URL, customer.lineUserId)];
         if (/ค้นหาตู้|ตู้เติมน้ำ|ตู้กดน้ำ|สาขา|station/i.test(text)) return this.replyStationDiscovery(customer, parseStationRegionFromText(text));
@@ -174,6 +174,10 @@ export class LineWebhookController {
       }
     }
     return [];
+  }
+
+  private async withVoiceChip(customer: User, messages: LineMessage[]): Promise<LineMessage[]> {
+    return this.lineVoiceAi ? this.lineVoiceAi.maybeAttachVoiceQuickReply(customer, messages) : messages;
   }
 
   private async replyStationDiscovery(customer: User, regionParam?: StationRegion | string | null): Promise<LineMessage[]> {

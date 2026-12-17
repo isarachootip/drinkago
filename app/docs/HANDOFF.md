@@ -34,7 +34,7 @@
 | Google Gemini Voicebot & Admin Setup (`/line/webhook`, `/voice/*`, `/admin/voice-config`) | ✅ | ตาราง `voice_settings` + Drizzle Migrations (`0009`–`0010`), เชื่อมต่อ **LINE OA เป็นช่องทางหลัก** (`LineVoiceAiService` รับทั้งคลิปเสียง `.m4a` ผ่าน Gemini Native Audio และข้อความภาษาธรรมชาติ → อัปเดตตะกร้า `line_cart_sessions` + ตอบกลับด้วยข้อความสรุปและ Flex Card ตะกร้า/สถานะ พร้อม LINE Loading Animation), เก็บ `GEMINI_API_KEY` เข้ารหัส AES-256-GCM ในฐานข้อมูล, แท็บตั้งค่า `AI Voicebot (Gemini)` เฉพาะ Admin พร้อมสวิตช์แยกเปิด-ปิด **LINE OA (หลัก)** และ **Webapp (ปิดเป็นค่าเริ่มต้น)** + ปุ่มทดสอบ Gemini พร้อมแปลครบ 9 ภาษา |
 | Docker Compose production + Coolify Dockerfile | ✅ | Multi-stage `Dockerfile` ที่ root build ทั้ง `web` และ `app` |
 
-**ผลทดสอบ:** Backend typecheck + build + 65/65 unit tests (14 ชุด) + Frontend typecheck + build + 50/50 tests (9 ชุด `vitest`) ผ่านครบ 100% (รวม `line-voice-ai.spec.ts` และ `voice.e2e.spec.ts` พร้อมรันเมื่อเปิด Docker Postgres)
+**ผลทดสอบ:** Backend typecheck + build + 68/68 unit tests (15 ชุด) + Frontend typecheck + build + 50/50 tests (9 ชุด `vitest`) ผ่านครบ 100% (รวม LIFF Voice Call `?tab=voice`, `line-voice-flex.spec.ts`, `line-voice-ai.spec.ts` และ `voice.e2e.spec.ts`)
 
 ## 2. การตัดสินใจที่ทำไปแล้ว
 

@@ -5,6 +5,7 @@ import { CurrentUser, Public, Roles, User } from '../common/auth';
 import { parse } from '../common/validate';
 import { ALLOWED_VOICE_NAMES } from '../db/voice-settings.schema';
 import { VoiceConfigService } from './voice-config.service';
+import { VoiceLineSyncService } from './voice-line-sync.service';
 import { VoiceSessionService } from './voice-session.service';
 
 const updateVoiceConfigSchema = z
@@ -44,11 +45,18 @@ const voiceChatSchema = z.object({
     .default([]),
 });
 
+const syncLineCartSchema = z.object({
+  items: z.array(z.object({ productId: z.number().int().positive(), qty: z.number().int().min(0).max(99) })).max(30),
+  expectBagReturn: z.number().int().min(0).max(999).optional(),
+  pushToLine: z.boolean().optional(),
+});
+
 @Controller()
 export class VoiceController {
   constructor(
     private readonly voiceConfig: VoiceConfigService,
     private readonly voiceSession: VoiceSessionService,
+    private readonly lineSync: VoiceLineSyncService,
   ) {}
 
   @Get('voice/public-config')
@@ -61,6 +69,19 @@ export class VoiceController {
   @Roles('customer', 'admin')
   getMyStatus(@CurrentUser() user: User) {
     return this.voiceSession.getCustomerSnapshot(user);
+  }
+
+  @Get('voice/external-link')
+  @Roles('customer', 'admin')
+  getExternalVoiceLink(@CurrentUser() user: User) {
+    return this.lineSync.buildExternalVoiceUrl(user);
+  }
+
+  @Post('voice/sync-line-cart')
+  @Roles('customer', 'admin')
+  @Throttle({ default: { ttl: 60000, limit: 20 } })
+  syncLineCart(@CurrentUser() user: User, @Body() body: unknown) {
+    return this.lineSync.syncCartToLine(user, parse(syncLineCartSchema, body));
   }
 
   @Post('voice/session')

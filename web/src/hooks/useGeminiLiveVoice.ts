@@ -14,15 +14,16 @@ export interface VoiceLogEntry {
 
 interface Options {
   customerUser: string;
+  initialMicMode?: MicMode;
   onActions: (actions: VoiceCartAction[]) => string[];
   onErrorNotice: (msg: string) => void;
 }
 
 const WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
 
-export function useGeminiLiveVoice({ customerUser, onActions, onErrorNotice }: Options) {
+export function useGeminiLiveVoice({ customerUser, initialMicMode = 'PTT', onActions, onErrorNotice }: Options) {
   const [status, setStatus] = useState<VoiceCallStatus>('idle');
-  const [micMode, setMicMode] = useState<MicMode>('PTT');
+  const [micMode, setMicMode] = useState<MicMode>(initialMicMode);
   const [pttActive, setPttActive] = useState(false);
   const [remainingSec, setRemainingSec] = useState(0);
   const [logs, setLogs] = useState<VoiceLogEntry[]>([]);
@@ -33,7 +34,7 @@ export function useGeminiLiveVoice({ customerUser, onActions, onErrorNotice }: O
   const playerRef = useRef<PcmAudioPlayer | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
   const silenceSecRef = useRef<number>(45);
-  const micModeRef = useRef<MicMode>('PTT');
+  const micModeRef = useRef<MicMode>(initialMicMode);
   micModeRef.current = micMode;
 
   const pushLog = useCallback((sender: VoiceLogEntry['sender'], text: string) => {

@@ -83,6 +83,8 @@ test/                            unit + e2e
 | POST | `/voice/session` | customer, admin | ออก Ephemeral Token (ใช้ครั้งเดียว, `v1alpha`) สำหรับคุยเสียงผ่าน Gemini Live API พร้อมบริบทสินค้า/ออเดอร์ |
 | POST | `/voice/chat` | customer, admin | แชทพิมพ์กับ Gemini AI (Fallback) สั่งน้ำลงตะกร้าและสอบถามสถานะออเดอร์/ยอดถุงค้าง |
 | GET | `/voice/my-status` | customer, admin | ดึงสถานะออเดอร์ล่าสุด ยอดถุงค้าง และ OTP (ซ่อน OTP อัตโนมัติหลังส่งมอบ) สำหรับผู้ช่วยเสียง |
+| GET | `/voice/external-link` | customer, admin | สร้างลิงก์ LIFF `?tab=voice` และลิงก์เบราว์เซอร์ภายนอกพร้อม signed token (`openExternalBrowser=1`) สำหรับ iOS |
+| POST | `/voice/sync-line-cart` | customer, admin | ซิงก์ตะกร้าจากการคุยเสียงสดลง `line_cart_sessions` และส่งการ์ด Flex ตะกร้ากลับเข้าแชท LINE อัตโนมัติ |
 | GET/PATCH | `/admin/voice-config` | admin | ตั้งค่า Google Gemini API Key (เข้ารหัส AES-256-GCM ใน DB), แยกสวิตช์เปิด/ปิด LINE OA (หลัก) และ Webapp (เสริม), เลือกโมเดล/เสียง/เวลาจำกัด |
 | POST | `/admin/voice-config/test` | admin | ทดสอบการเชื่อมต่อ Google Gemini API Key และชื่อโมเดลจากหน้า Admin |
 | POST | `/line/webhook` | LINE | ตรวจลายเซ็น + รับคลิปเสียง (`.m4a`) / ข้อความธรรมชาติเข้า Gemini AI เพื่อจัดตะกร้า LINE และตอบกลับด้วย Flex Card |

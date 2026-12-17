@@ -5,6 +5,7 @@ export const publicVoiceConfigSchema = z.object({
   enabled: z.boolean(),
   lineEnabled: z.boolean().default(false),
   webEnabled: z.boolean().default(false),
+  liffVoiceEnabled: z.boolean().default(false),
   ready: z.boolean(),
   botName: z.string(),
   maxDurationSec: z.number(),
@@ -91,6 +92,20 @@ export const voiceTestResponseSchema = z.object({
   latencyMs: z.number(),
 });
 
+export const voiceExternalLinkSchema = z.object({
+  url: z.string(),
+  liffUrl: z.string().nullable(),
+  lineOaUrl: z.string(),
+});
+
+export const syncLineCartResponseSchema = z.object({
+  syncedCount: z.number(),
+  totalSatang: z.number(),
+  expectBagReturn: z.number(),
+  pushedToLine: z.boolean(),
+  lineOaUrl: z.string(),
+});
+
 export type PublicVoiceConfig = z.infer<typeof publicVoiceConfigSchema>;
 export type AdminVoiceConfig = z.infer<typeof adminVoiceConfigSchema>;
 export type VoiceSnapshot = z.infer<typeof voiceSnapshotSchema>;
@@ -147,4 +162,15 @@ export const voiceApi = {
 
   getMyStatus: async (customerUser: string): Promise<VoiceSnapshot> =>
     voiceSnapshotSchema.parse(await requestJson('/voice/my-status', { userOverride: customerUser })),
+
+  getExternalLink: async (customerUser: string) =>
+    voiceExternalLinkSchema.parse(await requestJson('/voice/external-link', { userOverride: customerUser })),
+
+  syncLineCart: async (
+    body: { items: Array<{ productId: number; qty: number }>; expectBagReturn?: number; pushToLine?: boolean },
+    customerUser: string,
+  ) =>
+    syncLineCartResponseSchema.parse(
+      await requestJson('/voice/sync-line-cart', { method: 'POST', body, userOverride: customerUser }),
+    ),
 };

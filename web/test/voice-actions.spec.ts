@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Product } from '../src/api/schemas';
 import { applyVoiceActions, formatCountdown, parseLiveFunctionCall } from '../src/domain/voice-actions';
+import { resolveInitialQueryTab } from '../src/domain/session-gate';
 import { LOCALE_CODES, TRANSLATIONS } from '../src/i18n';
 
 const PRODUCTS: Product[] = [
@@ -58,10 +59,12 @@ describe('voice-actions domain', () => {
     expect(formatCountdown(-5)).toBe('00:00');
   });
 
-  it('มีคีย์คำแปล Voicebot ครบทั้ง 9 ภาษา', () => {
+  it('มีคีย์คำแปล Voicebot ครบทั้ง 9 ภาษา และรองรับ LIFF ?tab=voice routing', () => {
     for (const code of LOCALE_CODES) {
       expect(TRANSLATIONS[code].adminTabVoiceConfig).toBeTruthy();
       expect(TRANSLATIONS[code].voiceStartCallBtn).toBeTruthy();
     }
+    expect(resolveInitialQueryTab('?tab=voice')).toBe('voice');
+    expect(resolveInitialQueryTab('?liff.state=%3Ftab%3Dvoice')).toBe('voice');
   });
 });

@@ -9,29 +9,10 @@ import { VoiceSessionService } from '../voice/voice-session.service';
 import { LineCartService } from './line-cart.service';
 import { buildCartFlex, LineMessage } from './line-flex.templates';
 import { LineStatusService } from './line-status.service';
+import { attachVoiceQuickReply, buildVoiceCallLaunchFlex } from './line-voice-flex';
+import { DefaultLineAudioFetcher, LINE_AUDIO_FETCHER, LineAudioFetcher } from './line-audio-fetcher';
 
-export const LINE_AUDIO_FETCHER = Symbol('LINE_AUDIO_FETCHER');
-
-export interface LineAudioFetcher {
-  fetchAudio(messageId: string, accessToken: string): Promise<{ dataBase64: string; mimeType: string }>;
-}
-
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
-
-@Injectable()
-export class DefaultLineAudioFetcher implements LineAudioFetcher {
-  async fetchAudio(messageId: string, accessToken: string): Promise<{ dataBase64: string; mimeType: string }> {
-    const url = `https://api-data.line.me/v2/bot/message/${encodeURIComponent(messageId)}/content`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-    if (!res.ok) throw new Error(`ดาวน์โหลดเสียงจาก LINE ไม่สำเร็จ (HTTP ${res.status})`);
-    const rawMime = (res.headers.get('content-type') ?? 'audio/mp4').split(';')[0].trim();
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length === 0 || buf.length > MAX_AUDIO_BYTES) {
-      throw new Error('ขนาดไฟล์เสียงไม่ถูกต้องหรือเกิน 10 MB');
-    }
-    return { dataBase64: buf.toString('base64'), mimeType: rawMime || 'audio/mp4' };
-  }
-}
+export { DefaultLineAudioFetcher, LINE_AUDIO_FETCHER, type LineAudioFetcher };
 
 @Injectable()
 export class LineVoiceAiService {
@@ -46,6 +27,19 @@ export class LineVoiceAiService {
     @Inject(VOICE_GEMINI_CLIENT) private readonly gemini: VoiceGeminiClient,
     @Inject(LINE_AUDIO_FETCHER) private readonly audioFetcher: LineAudioFetcher,
   ) {}
+
+  async buildLaunchCard(customer: User): Promise<LineMessage[]> {
+    const runtime = await this.voiceConfig.getActiveLineRuntime();
+    if (!runtime) return [{ type: 'text', text: 'ขณะนี้ระบบคุยเสียงสด AI ปิดใช้งานอยู่ครับ สามารถพิมพ์ "เมนู" เพื่อสั่งน้ำได้เลยครับ' }];
+    return [buildVoiceCallLaunchFlex({ botName: runtime.row.botName, publicWebUrl: this.cfg.PUBLIC_WEB_URL, liffId: this.cfg.LINE_LIFF_ID, lineUserId: customer.lineUserId, rawSecret: this.cfg.DEV_AUTH_KEY ?? this.cfg.LINE_CHANNEL_SECRET })];
+  }
+
+  async maybeAttachVoiceQuickReply(customer: User, messages: LineMessage[]): Promise<LineMessage[]> {
+    if (messages.length === 0) return messages;
+    const runtime = await this.voiceConfig.getActiveLineRuntime();
+    if (!runtime) return messages;
+    return attachVoiceQuickReply(messages, { botName: runtime.row.botName, publicWebUrl: this.cfg.PUBLIC_WEB_URL, liffId: this.cfg.LINE_LIFF_ID, lineUserId: customer.lineUserId, rawSecret: this.cfg.DEV_AUTH_KEY ?? this.cfg.LINE_CHANNEL_SECRET });
+  }
 
   async handleAudioMessage(customer: User, messageId: string): Promise<LineMessage[]> {
     const runtime = await this.voiceConfig.getActiveLineRuntime();
