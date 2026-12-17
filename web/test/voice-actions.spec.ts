@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Product } from '../src/api/schemas';
 import { applyVoiceActions, formatCountdown, parseLiveFunctionCall } from '../src/domain/voice-actions';
+import {
+  appendVoiceLog,
+  isVoiceCallActive,
+  resolvePhoneButtonState,
+  resolveVoiceStatusCopy,
+} from '../src/domain/voice-call-state';
 import { resolveInitialQueryTab } from '../src/domain/session-gate';
 import { LOCALE_CODES, TRANSLATIONS } from '../src/i18n';
 
@@ -66,5 +72,49 @@ describe('voice-actions domain', () => {
     }
     expect(resolveInitialQueryTab('?tab=voice')).toBe('voice');
     expect(resolveInitialQueryTab('?liff.state=%3Ftab%3Dvoice')).toBe('voice');
+  });
+
+  it('ปุ่มโทรศัพท์แสดงสีแดงตอนยังไม่ต่อสาย และสีเขียวเมื่อต่อสายพร้อมกดค้างพูด (PTT) หรือเปิด-ปิดไมค์ (AUTO)', () => {
+    const idle = resolvePhoneButtonState({ status: 'idle', micMode: 'PTT', pttActive: false, isMuted: false, botName: 'น้องดริ้งก์' });
+    expect(idle.visual).toBe('disconnected');
+    expect(idle.action).toBe('CONNECT');
+    expect(isVoiceCallActive('idle')).toBe(false);
+
+    const conn = resolvePhoneButtonState({ status: 'connecting', micMode: 'PTT', pttActive: false, isMuted: false, botName: 'น้องดริ้งก์' });
+    expect(conn.visual).toBe('connecting');
+    expect(conn.disabled).toBe(true);
+
+    const pttReady = resolvePhoneButtonState({ status: 'listening', micMode: 'PTT', pttActive: false, isMuted: false, botName: 'น้องดริ้งก์' });
+    expect(pttReady.visual).toBe('ready');
+    expect(pttReady.action).toBe('PTT_HOLD');
+    expect(isVoiceCallActive('listening')).toBe(true);
+
+    const pttHold = resolvePhoneButtonState({ status: 'listening', micMode: 'PTT', pttActive: true, isMuted: false, botName: 'น้องดริ้งก์' });
+    expect(pttHold.visual).toBe('holding');
+    expect(pttHold.caption).toContain('ปล่อยมือ');
+
+    const autoReady = resolvePhoneButtonState({ status: 'listening', micMode: 'AUTO', pttActive: false, isMuted: false, botName: 'น้องดริ้งก์' });
+    expect(autoReady.visual).toBe('ready');
+    expect(autoReady.action).toBe('TOGGLE_MUTE');
+
+    const autoMuted = resolvePhoneButtonState({ status: 'listening', micMode: 'AUTO', pttActive: false, isMuted: true, botName: 'น้องดริ้งก์' });
+    expect(autoMuted.visual).toBe('muted');
+
+    const speakingCopy = resolveVoiceStatusCopy({ status: 'speaking', micMode: 'PTT', pttActive: false, isMuted: false, botName: 'น้องดริ้งก์' });
+    expect(speakingCopy.headline).toContain('น้องดริ้งก์กำลังพูด');
+  });
+
+  it('รวมข้อความถอดเสียงในเทิร์นเดียวกันให้อยู่ฟองเดียว และแยกฟองใหม่เมื่อเปลี่ยนเทิร์นหรือผู้พูด', () => {
+    let logs = appendVoiceLog([], 'bot', 'สวัสดีครับ', true);
+    logs = appendVoiceLog(logs, 'bot', 'รับน้ำกี่ถังดีครับ', false);
+    expect(logs).toHaveLength(1);
+    expect(logs[0].text).toBe('สวัสดีครับรับน้ำกี่ถังดีครับ');
+
+    logs = appendVoiceLog(logs, 'user', 'เอา 2 ถังครับ', false);
+    expect(logs).toHaveLength(2);
+    expect(logs[1].sender).toBe('user');
+
+    logs = appendVoiceLog(logs, 'user', 'ส่งวันนี้เลย', true);
+    expect(logs).toHaveLength(3);
   });
 });

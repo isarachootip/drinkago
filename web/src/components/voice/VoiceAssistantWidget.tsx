@@ -75,7 +75,7 @@ export const VoiceAssistantWidget: React.FC<Props> = ({
               <button type="button" onClick={() => setOpen(false)} aria-label={t('voiceMinimizeLabel')} style={{ padding: 6, borderRadius: 6, border: 'none', background: '#1E293B', color: '#E2E8F0', cursor: 'pointer' }}>
                 <IconMinimize size={14} />
               </button>
-              <button type="button" onClick={() => { if (live.status === 'connected') live.disconnect(); setOpen(false); }} aria-label={t('voiceCloseLabel')} style={{ padding: 6, borderRadius: 6, border: 'none', background: '#1E293B', color: '#E2E8F0', cursor: 'pointer' }}>
+              <button type="button" onClick={() => { if (live.isConnected) live.disconnect(); setOpen(false); }} aria-label={t('voiceCloseLabel')} style={{ padding: 6, borderRadius: 6, border: 'none', background: '#1E293B', color: '#E2E8F0', cursor: 'pointer' }}>
                 <IconX size={14} />
               </button>
             </div>
@@ -95,10 +95,12 @@ export const VoiceAssistantWidget: React.FC<Props> = ({
           {tab === 'voice' ? (
             <VoiceCallTab
               botName={botName} status={live.status} micMode={live.micMode} pttActive={live.pttActive}
+              isMuted={live.isMuted} micLevel={live.micLevel}
               remainingSec={live.remainingSec} logs={live.logs} errorText={live.errorText}
               products={products} cart={cartState?.cart} returnBagQty={cartState?.hasReturnBag ? cartState.returnBagQty : 0}
               onMicModeChange={live.setMicMode} onStartCall={() => void live.connect()}
-              onHangUp={() => live.disconnect()} onHoldTalk={live.setHoldToTalk}
+              onHangUp={() => live.disconnect('วางสายเรียบร้อยแล้วครับ')} onHoldTalk={live.setHoldToTalk}
+              onToggleMute={live.toggleMute} onFinishSpeaking={live.finishSpeaking}
               onSendText={live.sendTextInCall} onSwitchToText={() => setTab('text')}
             />
           ) : (
@@ -108,7 +110,7 @@ export const VoiceAssistantWidget: React.FC<Props> = ({
       )}
 
       <div style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 60, display: 'flex', alignItems: 'center', gap: 8 }}>
-        {!open && live.status === 'connected' && (
+        {!open && live.isConnected && (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 999, background: '#0F172A', color: '#FFFFFF', boxShadow: '0 8px 24px rgba(15,23,42,0.3)', fontSize: 12, fontWeight: 700 }}>
             <button type="button" onClick={() => setOpen(true)} style={{ border: 'none', background: 'transparent', color: '#86EFAC', fontWeight: 700, cursor: 'pointer' }}>
               ● {botName} ({formatCountdown(live.remainingSec)})

@@ -70,6 +70,8 @@ export class DefaultVoiceGeminiClient implements VoiceGeminiClient {
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: params.voiceName } } },
               systemInstruction: params.systemInstruction,
               tools: [{ functionDeclarations: params.functionDeclarations }],
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
             },
           },
         },

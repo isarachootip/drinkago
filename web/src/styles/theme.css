@@ -136,3 +136,21 @@ input[inputmode='numeric'] {
 html[dir='rtl'] .dg-rtl-flip {
   transform: scaleX(-1);
 }
+
+@keyframes dg-voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.36); }
+  60% { box-shadow: 0 0 0 16px rgba(22, 163, 74, 0); }
+}
+
+@keyframes dg-voice-hold-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  60% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+}
+
+.dg-voice-ring-live {
+  animation: dg-voice-pulse 1.8s ease-out infinite;
+}
+
+.dg-voice-ring-hold {
+  animation: dg-voice-hold-pulse 1.1s ease-out infinite;
+}

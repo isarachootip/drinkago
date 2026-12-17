@@ -35,7 +35,7 @@ export interface MicCaptureController {
 }
 
 export async function startMicCapture(
-  onChunk: (base64Pcm: string, hasVoiceEnergy: boolean) => void,
+  onChunk: (base64Pcm: string, hasVoiceEnergy: boolean, level: number) => void,
   initialMuted: boolean,
 ): Promise<MicCaptureController> {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -57,8 +57,9 @@ export async function startMicCapture(
     let sumSq = 0;
     for (let i = 0; i < data.length; i++) sumSq += data[i] * data[i];
     const rms = Math.sqrt(sumSq / data.length);
+    const level = Math.min(1, rms * 6);
     const pcm16 = downsampleToInt16(data, ctx.sampleRate);
-    onChunk(bytesToBase64(new Uint8Array(pcm16.buffer)), rms > 0.015);
+    onChunk(bytesToBase64(new Uint8Array(pcm16.buffer)), rms > 0.015, level);
   };
 
   source.connect(processor);
@@ -81,10 +82,18 @@ export interface PcmAudioPlayer {
   close: () => void;
 }
 
-export function createPcmPlayer(): PcmAudioPlayer {
+export function createPcmPlayer(onSpeakingChange?: (speaking: boolean) => void): PcmAudioPlayer {
   let ctx: AudioContext | null = null;
   let nextPlayTime = 0;
+  let speaking = false;
   const activeSources = new Set<AudioBufferSourceNode>();
+
+  const setSpeaking = (next: boolean) => {
+    if (speaking !== next) {
+      speaking = next;
+      onSpeakingChange?.(next);
+    }
+  };
 
   const ensureCtx = () => {
     if (!ctx) ctx = new AudioContext({ sampleRate: OUTPUT_SAMPLE_RATE });
@@ -107,7 +116,11 @@ export function createPcmPlayer(): PcmAudioPlayer {
       const startAt = Math.max(now + 0.02, nextPlayTime);
       nextPlayTime = startAt + buf.duration;
       activeSources.add(src);
-      src.onended = () => { activeSources.delete(src); };
+      setSpeaking(true);
+      src.onended = () => {
+        activeSources.delete(src);
+        if (activeSources.size === 0) setSpeaking(false);
+      };
       src.start(startAt);
     },
     stopAll: () => {
@@ -116,12 +129,14 @@ export function createPcmPlayer(): PcmAudioPlayer {
       });
       activeSources.clear();
       nextPlayTime = 0;
+      setSpeaking(false);
     },
     close: () => {
       activeSources.forEach((src) => {
         try { src.stop(); } catch { /* ignore */ }
       });
       activeSources.clear();
+      setSpeaking(false);
       if (ctx) {
         void ctx.close().catch(() => {});
         ctx = null;
