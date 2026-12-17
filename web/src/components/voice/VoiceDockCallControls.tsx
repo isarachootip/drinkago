@@ -1,10 +1,9 @@
 import React from 'react';
 import { isVoiceCallActive, MicMode, VoiceCallStatus } from '../../domain/voice-call-state';
 import { IconRefresh } from '../icons/ActionIcons';
-import { IconMic, IconMicOff, IconPhoneOff, IconSend } from '../icons/Icons';
+import { IconMic, IconMicOff, IconPhoneOff } from '../icons/Icons';
 
 interface Props {
-  botName: string;
   status: VoiceCallStatus;
   micMode: MicMode;
   pttActive: boolean;
@@ -15,7 +14,6 @@ interface Props {
   onResetSession: () => void;
   onToggleMute: () => void;
   onSetMicMode: (mode: MicMode) => void;
-  onHoldTalk: (holding: boolean) => void;
   onFinishSpeaking: () => void;
 }
 
@@ -24,123 +22,113 @@ export const VoiceDockCallControls: React.FC<Props> = (props) => {
   const isBusy = props.status === 'connecting' || props.status === 'submitting';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', maxWidth: 360, padding: 3, borderRadius: 12, background: '#F0F9FF', border: '1px solid #BAE6FD', gap: 4 }}>
-        <button
-          type="button"
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
+          <IconMic size={13} style={{ color: '#0284C7' }} />
+          <span>โหมดไมค์</span>
+        </span>
+        <select
+          aria-label="โหมดไมค์"
+          value={props.micMode}
           disabled={props.status === 'submitting'}
-          onClick={() => props.onSetMicMode('PTT')}
+          onChange={(e) => props.onSetMicMode(e.target.value as MicMode)}
           style={{
-            minHeight: 34, borderRadius: 9, border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-            background: props.micMode === 'PTT' ? '#0284C7' : 'transparent',
-            color: props.micMode === 'PTT' ? '#FFFFFF' : '#475569',
+            flex: 1,
+            maxWidth: 220,
+            height: 32,
+            padding: '0 10px',
+            borderRadius: 9,
+            border: '1px solid #BAE6FD',
+            background: '#F8FCFF',
+            color: '#0F2942',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
           }}
         >
-          กดค้างเพื่อพูด (แนะนำ)
-        </button>
-        <button
-          type="button"
-          disabled={props.status === 'submitting'}
-          onClick={() => props.onSetMicMode('AUTO')}
-          style={{
-            minHeight: 34, borderRadius: 9, border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-            background: props.micMode === 'AUTO' ? '#E11D8F' : 'transparent',
-            color: props.micMode === 'AUTO' ? '#FFFFFF' : '#475569',
-          }}
-        >
-          เปิดไมค์อัตโนมัติ (Auto)
-        </button>
+          <option value="PTT">กดค้างเพื่อพูด (PTT)</option>
+          <option value="AUTO">เปิดไมค์อัตโนมัติ (Auto)</option>
+        </select>
       </div>
 
-      {!isActive && !isBusy ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <button type="button" onClick={props.onStart} className="ilife-btn-primary" style={{ minHeight: 46, padding: '0 24px', fontSize: 14.5 }}>
-            <IconMic size={16} />
-            <span>
-              {props.status === 'ordered'
-                ? 'เริ่มสั่งออเดอร์ใหม่'
-                : props.hasResumableSession
-                  ? 'เชื่อมต่อคุยต่อจากเดิม'
-                  : `เริ่มคุยเสียงกับ${props.botName}`}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
+          {isActive && props.micMode === 'AUTO' ? (
+            <>
+              <button
+                type="button"
+                onClick={props.onFinishSpeaking}
+                style={{
+                  height: 30, padding: '0 10px', borderRadius: 999, border: 'none',
+                  background: '#ECFDF5', color: '#047857', fontSize: 11.5, fontWeight: 700,
+                  cursor: 'pointer', whiteSpace: 'nowrap',
+                }}
+              >
+                พูดจบแล้ว
+              </button>
+              <button
+                type="button"
+                onClick={props.onToggleMute}
+                className="dg-btn-icon"
+                style={{
+                  height: 30, padding: '0 10px', borderRadius: 999, border: '1px solid #BAE6FD',
+                  background: '#F0F9FF', color: '#0369A1', fontSize: 11.5, fontWeight: 700,
+                  cursor: 'pointer', whiteSpace: 'nowrap',
+                }}
+              >
+                {props.isMuted ? <IconMicOff size={12} style={{ color: '#E11D48' }} /> : <IconMic size={12} />}
+                <span>{props.isMuted ? 'เปิดไมค์' : 'ปิดไมค์'}</span>
+              </button>
+            </>
+          ) : isActive ? (
+            <span style={{ fontSize: 11.5, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {props.pttActive ? 'กำลังพูด... ปล่อยมือเพื่อส่งเสียง' : 'กดค้างปุ่มไมค์ขวาล่างเพื่อพูด ↘'}
             </span>
-          </button>
-          {props.hasResumableSession && (
+          ) : props.hasResumableSession ? (
             <button
               type="button"
               onClick={props.onResetSession}
               className="dg-btn-icon"
-              style={{ minHeight: 42, padding: '0 14px', borderRadius: 999, border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+              style={{
+                height: 30, padding: '0 10px', borderRadius: 999, border: '1px solid #CBD5E1',
+                background: '#FFFFFF', color: '#475569', fontSize: 11.5, fontWeight: 600, cursor: 'pointer',
+              }}
             >
-              <IconRefresh size={13} />
+              <IconRefresh size={12} />
               <span>เริ่มใหม่</span>
             </button>
+          ) : (
+            <span style={{ fontSize: 11.5, color: '#64748B' }}>แตะปุ่มขวาล่างเพื่อเริ่มคุย ↘</span>
           )}
         </div>
-      ) : props.micMode === 'PTT' ? (
-        <div style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+
+        {isActive || isBusy ? (
           <button
             type="button"
-            disabled={!isActive}
-            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); props.onHoldTalk(true); }}
-            onPointerUp={() => props.onHoldTalk(false)}
-            onPointerCancel={() => props.onHoldTalk(false)}
-            onLostPointerCapture={() => props.onHoldTalk(false)}
-            onContextMenu={(e) => e.preventDefault()}
+            onClick={props.onEnd}
+            className="dg-btn-icon"
             style={{
-              width: '100%', minHeight: 50, borderRadius: 999, border: 'none', fontSize: 14.5, fontWeight: 800,
-              cursor: isActive ? 'pointer' : 'not-allowed', userSelect: 'none', touchAction: 'none',
-              background: props.pttActive
-                ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)'
-                : 'linear-gradient(135deg, #0284C7 0%, #E11D8F 100%)',
-              color: '#FFFFFF',
-              boxShadow: props.pttActive ? '0 0 22px rgba(16, 185, 129, 0.45)' : '0 8px 20px rgba(225, 29, 143, 0.25)',
+              height: 32, padding: '0 14px', borderRadius: 999, border: 'none',
+              background: '#E11D48', color: '#FFFFFF', fontSize: 12, fontWeight: 700,
+              cursor: 'pointer', flexShrink: 0,
             }}
           >
-            {props.pttActive ? `กำลังพูด... ปล่อยมือเพื่อให้${props.botName}ตอบ` : 'กดค้างเพื่อพูด · ปล่อยเพื่อให้ตอบทันที'}
-          </button>
-          <button
-            type="button"
-            onClick={props.onEnd}
-            className="dg-btn-icon"
-            style={{ minHeight: 36, padding: '0 18px', borderRadius: 999, border: 'none', background: '#E11D48', color: '#FFFFFF', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
-          >
             <IconPhoneOff size={13} />
-            <span>วางสาย</span>
+            <span>{props.status === 'connecting' ? 'ยกเลิก' : 'วางสาย'}</span>
           </button>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+        ) : (
           <button
             type="button"
-            disabled={!isActive}
-            onClick={props.onFinishSpeaking}
-            className="dg-btn-icon"
-            style={{ minHeight: 42, padding: '0 16px', borderRadius: 999, border: 'none', background: '#059669', color: '#FFFFFF', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+            onClick={props.onStart}
+            className="ilife-btn-primary"
+            style={{ height: 32, padding: '0 14px', fontSize: 12, flexShrink: 0 }}
           >
-            <IconSend size={14} />
-            <span>พูดจบแล้ว (ให้ตอบเลย)</span>
+            <IconMic size={13} />
+            <span>{props.hasResumableSession ? 'คุยต่อจากเดิม' : 'เริ่มคุยเสียง'}</span>
           </button>
-          <button
-            type="button"
-            disabled={!isActive}
-            onClick={props.onToggleMute}
-            className="dg-btn-icon"
-            style={{ minHeight: 42, padding: '0 16px', borderRadius: 999, border: '1px solid #BAE6FD', background: '#F0F9FF', color: '#0369A1', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-          >
-            {props.isMuted ? <IconMicOff size={14} style={{ color: '#E11D48' }} /> : <IconMic size={14} />}
-            <span>{props.isMuted ? 'เปิดไมค์' : 'ปิดไมค์'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={props.onEnd}
-            className="dg-btn-icon"
-            style={{ minHeight: 42, padding: '0 16px', borderRadius: 999, border: 'none', background: '#E11D48', color: '#FFFFFF', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-          >
-            <IconPhoneOff size={14} />
-            <span>วางสาย</span>
-          </button>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 };

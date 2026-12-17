@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { isVoiceCallActive, MicMode, VoiceCallStatus } from '../../domain/voice-call-state';
-import { IconLineChat, IconMic, IconPhoneOff, IconSend } from '../icons/Icons';
+import { IconKeyboard } from '../icons/ActionIcons';
+import { IconMic, IconPhoneOff, IconSend } from '../icons/Icons';
 import { VoiceDockCallControls } from './VoiceDockCallControls';
+import { VoiceInputMode } from './VoiceStudioHeader';
 
 interface Props {
   botName: string;
+  inputMode: VoiceInputMode;
+  onChangeInputMode: (mode: VoiceInputMode) => void;
   status: VoiceCallStatus;
   micMode: MicMode;
   pttActive: boolean;
@@ -15,13 +19,11 @@ interface Props {
   onResetSession: () => void;
   onToggleMute: () => void;
   onSetMicMode: (mode: MicMode) => void;
-  onHoldTalk: (holding: boolean) => void;
   onFinishSpeaking: () => void;
   onSendText: (text: string) => void;
 }
 
 export const VoiceBottomActionDock: React.FC<Props> = (props) => {
-  const [inputMode, setInputMode] = useState<'VOICE' | 'TEXT'>('VOICE');
   const [draftText, setDraftText] = useState('');
   const isActive = isVoiceCallActive(props.status);
 
@@ -34,67 +36,97 @@ export const VoiceBottomActionDock: React.FC<Props> = (props) => {
   };
 
   return (
-    <section className="ilife-panel ilife-dock" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <footer
+      style={{
+        padding: '9px 11px 10px',
+        borderTop: '1px solid #E0F2FE',
+        background: '#FFFFFF',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        flexShrink: 0,
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ display: 'inline-grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: 3, borderRadius: 999, background: '#E0F2FE', border: '1px solid #BAE6FD' }}>
+        <div
+          style={{
+            display: 'inline-grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 2,
+            padding: 2,
+            borderRadius: 999,
+            background: '#F0F9FF',
+            border: '1px solid #BAE6FD',
+          }}
+        >
           <button
             type="button"
-            onClick={() => setInputMode('VOICE')}
+            onClick={() => props.onChangeInputMode('VOICE')}
             className="dg-btn-icon"
             style={{
-              padding: '6px 14px', borderRadius: 999, border: 'none', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
-              background: inputMode === 'VOICE' ? 'linear-gradient(135deg, #0284C7, #E11D8F)' : 'transparent',
-              color: inputMode === 'VOICE' ? '#FFFFFF' : '#0369A1',
+              height: 26, padding: '0 11px', borderRadius: 999, border: 'none', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+              background: props.inputMode === 'VOICE' ? 'linear-gradient(135deg, #0284C7 0%, #E11D8F 100%)' : 'transparent',
+              color: props.inputMode === 'VOICE' ? '#FFFFFF' : '#0369A1',
             }}
           >
-            <IconMic size={13} />
-            <span>โหมดพูด</span>
+            <IconMic size={12} />
+            <span>พูด</span>
           </button>
           <button
             type="button"
-            onClick={() => setInputMode('TEXT')}
+            onClick={() => props.onChangeInputMode('TEXT')}
             className="dg-btn-icon"
             style={{
-              padding: '6px 14px', borderRadius: 999, border: 'none', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
-              background: inputMode === 'TEXT' ? 'linear-gradient(135deg, #0284C7, #E11D8F)' : 'transparent',
-              color: inputMode === 'TEXT' ? '#FFFFFF' : '#0369A1',
+              height: 26, padding: '0 11px', borderRadius: 999, border: 'none', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+              background: props.inputMode === 'TEXT' ? 'linear-gradient(135deg, #0284C7 0%, #E11D8F 100%)' : 'transparent',
+              color: props.inputMode === 'TEXT' ? '#FFFFFF' : '#0369A1',
             }}
           >
-            <IconLineChat size={13} />
-            <span>โหมดพิมพ์ (Key)</span>
+            <IconKeyboard size={12} />
+            <span>พิมพ์</span>
           </button>
         </div>
 
-        {inputMode === 'TEXT' && isActive && (
+        {props.inputMode === 'TEXT' && isActive && (
           <button
             type="button"
             onClick={props.onEnd}
             className="dg-btn-icon"
-            style={{ padding: '6px 12px', borderRadius: 999, border: 'none', background: '#E11D48', color: '#FFFFFF', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            style={{
+              height: 28, padding: '0 11px', borderRadius: 999, border: 'none',
+              background: '#E11D48', color: '#FFFFFF', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+            }}
           >
-            <IconPhoneOff size={13} />
+            <IconPhoneOff size={12} />
             <span>วางสาย</span>
           </button>
         )}
       </div>
 
-      {inputMode === 'TEXT' ? (
-        <form onSubmit={handleSubmitText} style={{ display: 'flex', gap: 8 }}>
+      {props.inputMode === 'TEXT' ? (
+        <form onSubmit={handleSubmitText} style={{ display: 'flex', gap: 6 }}>
           <input
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-            placeholder={isActive ? 'พิมพ์ข้อความส่งเข้าสายสดได้ทันที...' : 'พิมพ์สั่งน้ำดื่ม เช่น เอาน้ำถัง 2 ถัง...'}
+            placeholder={isActive ? 'พิมพ์ข้อความส่งเข้าสายสด...' : 'พิมพ์สั่งน้ำดื่ม เช่น เอาน้ำถัง 2 ถัง...'}
             disabled={props.status === 'submitting'}
-            style={{ flex: 1, minHeight: 44, padding: '0 14px', borderRadius: 999, border: '1px solid #7DD3FC', fontSize: 13.5 }}
+            style={{
+              flex: 1, minWidth: 0, height: 36, padding: '0 12px', borderRadius: 999,
+              border: '1px solid #7DD3FC', fontSize: 12.5, background: '#F8FCFF',
+            }}
           />
-          <button type="submit" disabled={!draftText.trim() || props.status === 'submitting'} className="ilife-btn-primary" style={{ minHeight: 44, padding: '0 18px', fontSize: 13.5 }}>
-            <IconSend size={15} />
+          <button
+            type="submit"
+            disabled={!draftText.trim() || props.status === 'submitting'}
+            className="ilife-btn-primary"
+            style={{ height: 36, padding: '0 14px', fontSize: 12.5, flexShrink: 0 }}
+          >
+            <IconSend size={13} />
             <span>ส่ง</span>
           </button>
         </form>
       ) : (
         <VoiceDockCallControls
-          botName={props.botName}
           status={props.status}
           micMode={props.micMode}
           pttActive={props.pttActive}
@@ -105,10 +137,9 @@ export const VoiceBottomActionDock: React.FC<Props> = (props) => {
           onResetSession={props.onResetSession}
           onToggleMute={props.onToggleMute}
           onSetMicMode={props.onSetMicMode}
-          onHoldTalk={props.onHoldTalk}
           onFinishSpeaking={props.onFinishSpeaking}
         />
       )}
-    </section>
+    </footer>
   );
 };

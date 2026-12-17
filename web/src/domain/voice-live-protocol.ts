@@ -22,6 +22,17 @@ export interface LiveMessageDeps {
   onLog: (sender: VoiceLogEntry['sender'], text: string, forceNew?: boolean) => void;
 }
 
+const LEAKED_ENGLISH_THOUGHT_HEADING_RE = /^\s*\*\*[A-Za-z0-9 ,.:;'"!?()/_-]{3,140}\*\*/;
+const HAS_THAI_CHAR_RE = /[\u0E00-\u0E7F]/;
+
+export function isModelThoughtPart(part: Record<string, unknown>): boolean {
+  if (part.thought === true) return true;
+  if (typeof part.text !== 'string') return false;
+  const trimmed = part.text.trim();
+  if (!trimmed) return false;
+  return LEAKED_ENGLISH_THOUGHT_HEADING_RE.test(trimmed) && !HAS_THAI_CHAR_RE.test(trimmed);
+}
+
 export async function processLiveServerMessage(raw: string, deps: LiveMessageDeps): Promise<void> {
   let msg: Record<string, unknown>;
   try {
@@ -54,7 +65,12 @@ export async function processLiveServerMessage(raw: string, deps: LiveMessageDep
       if (inline?.data && inline.mimeType?.startsWith('audio/pcm')) {
         deps.player?.enqueueBase64(inline.data);
       }
-      if (typeof part.text === 'string' && part.text.trim() && !isPureForeignScriptNoise(part.text)) {
+      if (
+        !isModelThoughtPart(part) &&
+        typeof part.text === 'string' &&
+        part.text.trim() &&
+        !isPureForeignScriptNoise(part.text)
+      ) {
         deps.onLog('bot', part.text);
       }
     }

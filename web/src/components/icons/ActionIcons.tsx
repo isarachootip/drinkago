@@ -133,3 +133,16 @@ export const IconX: React.FC<IconProps> = ({ size = 15, className, style }) => (
     <line x1="6" y1="6" x2="18" y2="18" />
   </svg>
 );
+
+export const IconChevronDown: React.FC<IconProps> = ({ size = 15, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+export const IconKeyboard: React.FC<IconProps> = ({ size = 15, className, style }) => (
+  <svg {...baseSvg(size, style)} className={className}>
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10" />
+  </svg>
+);
