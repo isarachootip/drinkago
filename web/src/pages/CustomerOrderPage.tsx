@@ -19,10 +19,11 @@ interface Props {
   onGoTrack: () => void;
   onGoStations?: () => void;
   onGoEvents?: () => void;
+  onOpenVoiceRoom?: () => void;
   onNotify: (msg: string) => void;
 }
 
-export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreated, onGoTrack, onGoStations, onGoEvents, onNotify }) => {
+export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreated, onGoTrack, onGoStations, onGoEvents, onOpenVoiceRoom, onNotify }) => {
   const { t } = useI18n();
   const [registeredName, setRegisteredName] = useState<string | null>(null);
   const [needsRegister, setNeedsRegister] = useState(false);
@@ -193,7 +194,7 @@ export const CustomerOrderPage: React.FC<Props> = ({ customerUser, onOrderCreate
           <span>{orderBlocked ? (shopConfig?.status === 'BUSY' ? t('shopOrderBlockedBusyBtn') : t('shopOrderBlockedClosedBtn')) : submitting ? t('custOrdering') : t('custConfirmOrderBtn')}</span>
         </button>
       </div>
-      <VoiceAssistantWidget customerUser={customerUser} products={products} cartState={{ cart, hasReturnBag, returnBagQty }} bagBalance={bags.balance} onUpdateCartState={(next) => { setCart(next.cart); setHasReturnBag(next.hasReturnBag); setReturnBagQty(next.returnBagQty); }} onOpenTrack={onGoTrack} onNotify={onNotify} />
+      <VoiceAssistantWidget onOpenVoiceRoom={onOpenVoiceRoom} />
     </div>
   );
 };

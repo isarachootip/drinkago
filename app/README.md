@@ -80,7 +80,9 @@ test/                            unit + e2e
 | GET | `/shop-config` | ทุกบทบาท (Public) | เวลาเปิด-ปิดร้านอัตโนมัติ (ค่าเริ่มต้น `09:00–16:00` เวลาไทย), สถานะ Busy Mode และสถานะรับออเดอร์ปัจจุบัน |
 | PATCH | `/admin/shop-config` | admin | ตั้งค่าเวลาเปิด-ปิดอัตโนมัติ, เปิด/ปิด Busy Mode และแก้ไขข้อความแจ้งลูกค้าเมื่อปิดรับ |
 | GET | `/voice/public-config` | ทุกบทบาท (Public) | สถานะเปิดใช้งาน, ชื่อบอท และเวลาจำกัดของ Google Gemini Voicebot |
-| POST | `/voice/session` | customer, admin | ออก Ephemeral Token (ใช้ครั้งเดียว, `v1alpha`) สำหรับคุยเสียงผ่าน Gemini Live API พร้อมบริบทสินค้า/ออเดอร์ |
+| POST | `/voice/session` | customer, admin | ออก Ephemeral Token (ใช้ครั้งเดียว, `v1alpha`) สำหรับคุยเสียงผ่าน Gemini Live API พร้อมบริบทสินค้า ที่อยู่ ตู้กดน้ำ ออเดอร์ และรองรับ `resumeContext` |
+| POST | `/voice/orders` | customer, admin | ยืนยันและสร้างออเดอร์จริงจากห้อง Voicebot (`autoConfirm=CONFIRMED`) รองรับที่อยู่เดิม/ใหม่, ตู้กดน้ำใกล้สุด, คืนถุง, Push การ์ดเข้า LINE และบันทึก Admin Inbox |
+| POST | `/voice/inbox-log` | customer, admin | บันทึกสรุปบทสนทนาจากสายคุยเสียงสดลง Admin Inbox (`chat_threads`/`chat_messages`) |
 | POST | `/voice/chat` | customer, admin | แชทพิมพ์กับ Gemini AI (Fallback) สั่งน้ำลงตะกร้าและสอบถามสถานะออเดอร์/ยอดถุงค้าง |
 | GET | `/voice/my-status` | customer, admin | ดึงสถานะออเดอร์ล่าสุด ยอดถุงค้าง และ OTP (ซ่อน OTP อัตโนมัติหลังส่งมอบ) สำหรับผู้ช่วยเสียง |
 | GET | `/voice/external-link` | customer, admin | สร้างลิงก์ LIFF `?tab=voice` และลิงก์เบราว์เซอร์ภายนอกพร้อม signed token (`openExternalBrowser=1`) สำหรับ iOS |

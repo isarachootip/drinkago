@@ -77,6 +77,22 @@ export function parseLiveFunctionCall(
     }
   } else if (name === 'clear_cart') {
     return { type: 'clear_cart' };
+  } else if (name === 'set_delivery_details') {
+    const rawPay = typeof args.paymentMethod === 'string' ? args.paymentMethod.trim().toUpperCase() : '';
+    const paymentMethod = rawPay === 'PROMPTPAY' || rawPay === 'CASH' || rawPay === 'CREDIT' ? rawPay : undefined;
+    const rawStation = Number(args.stationId);
+    const stationId = Number.isFinite(rawStation) && rawStation > 0 ? Math.trunc(rawStation) : undefined;
+    return {
+      type: 'set_delivery_details',
+      useSavedAddress: args.useSavedAddress === true ? true : undefined,
+      addressId: typeof args.addressId === 'string' && args.addressId.trim() ? args.addressId.trim() : undefined,
+      newAddressDetail: typeof args.newAddressDetail === 'string' && args.newAddressDetail.trim() ? args.newAddressDetail.trim() : undefined,
+      stationId,
+      paymentMethod,
+      note: typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined,
+    };
+  } else if (name === 'submit_confirmed_order') {
+    return { type: 'submit_confirmed_order', confirmedByCustomer: args.confirmedByCustomer === true };
   } else if (name === 'open_track_page') {
     const orderId = typeof args.orderId === 'string' && args.orderId.trim() ? args.orderId.trim() : undefined;
     return { type: 'open_track_page', orderId };

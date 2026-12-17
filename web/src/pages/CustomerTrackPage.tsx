@@ -15,10 +15,11 @@ interface Props {
   customerUser: string;
   initialOrderId: string | null;
   onBackToShop: () => void;
+  onOpenVoiceRoom?: () => void;
   onNotify: (msg: string) => void;
 }
 
-export const CustomerTrackPage: React.FC<Props> = ({ customerUser, initialOrderId, onBackToShop, onNotify }) => {
+export const CustomerTrackPage: React.FC<Props> = ({ customerUser, initialOrderId, onBackToShop, onOpenVoiceRoom, onNotify }) => {
   const { t } = useI18n();
   const [orders, setOrders] = useState<StaffOrder[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialOrderId);
@@ -183,7 +184,7 @@ export const CustomerTrackPage: React.FC<Props> = ({ customerUser, initialOrderI
           </>
         )}
       </div>
-      <VoiceAssistantWidget customerUser={customerUser} bagBalance={bags.balance} onNotify={onNotify} />
+      <VoiceAssistantWidget onOpenVoiceRoom={onOpenVoiceRoom} />
     </div>
   );
 };

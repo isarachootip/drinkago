@@ -132,7 +132,7 @@ describe('Google Gemini Voicebot & Admin Setup (E2E)', () => {
 
   it('3. เมื่อ Admin เปิดสวิตช์ Webapp เสริม ลูกค้าเปิดเซสชันเสียงและคุยแชทบนเว็บได้', async () => {
     await admin.patch('/admin/voice-config', { webEnabled: true }).expect(200);
-    const session = await customer.post('/voice/session', {}).expect(201);
+    const session = await customer.post('/voice/session', { resumeContext: 'ลูกค้ากำลังสั่งน้ำ 2 ถัง' }).expect(201);
     expect(session.body).toMatchObject({
       token: 'auth_tokens/mock-ephemeral-token-001',
       apiVersion: 'v1alpha',
@@ -140,6 +140,9 @@ describe('Google Gemini Voicebot & Admin Setup (E2E)', () => {
       botName: 'น้องดริ้งก์ AI',
     });
     expect(session.body.snapshot.catalog.length).toBeGreaterThan(0);
+    expect(session.body.snapshot.savedAddresses.length).toBeGreaterThan(0);
+    expect(session.body.snapshot.stations.length).toBeGreaterThan(0);
+    expect(session.body.snapshot.defaultStationId).toBeTruthy();
 
     const chat = await customer.post('/voice/chat', { message: 'สั่งน้ำถัง 2 ถัง', history: [] }).expect(201);
     expect(chat.body.actions).toEqual([{ type: 'set_cart_item', productId: 1, qty: 2 }]);
@@ -147,6 +150,71 @@ describe('Google Gemini Voicebot & Admin Setup (E2E)', () => {
 
     const status = await customer.get('/voice/my-status').expect(200);
     expect(status.body).toMatchObject({ customerName: 'ลูกค้าทดสอบ', bagBalance: 0 });
+  });
+
+  it('3.5 สร้างออเดอร์จริงจากห้อง Voicebot (ที่อยู่เดิม/ที่อยู่ใหม่), บันทึก Admin Inbox, และปฏิเสธเมื่อร้านติด Busy หรือบทบาทไม่ถูกต้อง', async () => {
+    const snap = await customer.get('/voice/my-status').expect(200);
+    const savedAddrId = snap.body.savedAddresses[0].id as string;
+
+    // เปิดร้านและปิด Busy เพื่อให้สั่งซื้อได้ตลอดเวลาในเทสต์
+    await admin.patch('/admin/shop-config', { enabled: false, isBusy: false }).expect(200);
+
+    // 1) สร้างออเดอร์ด้วยที่อยู่เดิม + PromptPay + บันทึกสรุปเข้า Inbox
+    const created1 = await customer
+      .post('/voice/orders', {
+        items: [{ productId: 1, qty: 2 }],
+        addressId: savedAddrId,
+        expectBagReturn: 5, // ยอดค้าง 0 ต้องถูก clamp เป็น 0
+        paymentMethod: 'PROMPTPAY',
+        transcriptSummary: 'ลูกค้า: เอาน้ำถัง 2 ถัง ส่งที่เดิม จ่ายพร้อมเพย์',
+        pushToLine: false,
+      })
+      .expect(201);
+
+    expect(created1.body.order).toMatchObject({
+      status: 'CONFIRMED',
+      paymentMethod: 'PROMPTPAY',
+      paymentStatus: 'UNPAID',
+      expectBagReturn: 0,
+    });
+    expect(created1.body.order.deliveryOtp).toMatch(/^\d{4}$/);
+
+    // 2) สร้างออเดอร์ด้วยที่อยู่ใหม่ผ่านเสียง → บันทึกเข้า addresses + เลือกตู้กดน้ำใกล้สุดอัตโนมัติ
+    const created2 = await customer
+      .post('/voice/orders', {
+        items: [{ productId: 1, qty: 1 }],
+        newAddressDetail: '88/99 ซอยรามอินทรา 57 แยก 8 กรุงเทพฯ',
+        paymentMethod: 'CASH',
+        pushToLine: false,
+      })
+      .expect(201);
+
+    expect(created2.body.order).toMatchObject({
+      status: 'CONFIRMED',
+      paymentMethod: 'CASH',
+      addressDetail: '88/99 ซอยรามอินทรา 57 แยก 8 กรุงเทพฯ',
+    });
+    expect(created2.body.order.stationName).toBeTruthy();
+
+    // 3) บันทึกสรุปสายคุยเสียงเข้า Admin Inbox
+    const logged = await customer
+      .post('/voice/inbox-log', { channel: 'WEB', summary: 'ลูกค้าสอบถามราคาและวางสาย' })
+      .expect(201);
+    expect(logged.body).toMatchObject({ ok: true, recorded: true });
+
+    const threads = await admin.get('/admin/inbox/threads').expect(200);
+    expect(threads.body.some((t: { externalId: string }) => t.externalId === 'dev-customer')).toBe(true);
+
+    // 4) ตรวจสิทธิ์และ validation: ไรเดอร์ห้ามสั่ง, ไม่มีที่อยู่ตอบ 400, ร้าน Busy ตอบ 422
+    await as('dev-rider').post('/voice/orders', { items: [{ productId: 1, qty: 1 }], addressId: savedAddrId, paymentMethod: 'CASH' }).expect(403);
+    await customer.post('/voice/orders', { items: [{ productId: 1, qty: 1 }], paymentMethod: 'CASH' }).expect(400);
+
+    await admin.patch('/admin/shop-config', { isBusy: true, busyMessage: 'งดรับชั่วคราว' }).expect(200);
+    const busyErr = await customer
+      .post('/voice/orders', { items: [{ productId: 1, qty: 1 }], addressId: savedAddrId, paymentMethod: 'CASH' })
+      .expect(422);
+    expect(busyErr.body.code).toBe('SHOP_BUSY');
+    await admin.patch('/admin/shop-config', { isBusy: false }).expect(200);
   });
 
   it('4. Admin ล้าง API Key แล้วระบบแจ้ง ready=false และปฏิเสธสร้างเซสชัน 503', async () => {

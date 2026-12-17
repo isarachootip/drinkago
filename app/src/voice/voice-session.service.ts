@@ -1,12 +1,13 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { desc, eq } from 'drizzle-orm';
+import { asc, desc, eq } from 'drizzle-orm';
 import { BagLedgerService } from '../bags/bag-ledger.service';
 import { ChatInboxService } from '../chat/chat-inbox.service';
 import { User } from '../common/auth';
 import { DomainError } from '../common/errors';
 import { Db, DB } from '../db/db';
-import { orders, products } from '../db/schema';
+import { addresses, orders, products, users, waterStations } from '../db/schema';
 import { ShopConfigService } from '../shop-config/shop-config.service';
+import { haversineKm } from '../stations/stations.service';
 import { VoiceConfigService } from './voice-config.service';
 import { TextChatTurn, VOICE_GEMINI_CLIENT, VoiceGeminiClient } from './voice-gemini.client';
 import {
@@ -16,6 +17,7 @@ import {
   VoiceCartAction,
   VoiceCustomerSnapshot,
 } from './voice-prompt';
+import { toSafeVoiceActions } from './voice-tools';
 
 export interface VoiceSessionResponse {
   token: string;
@@ -35,35 +37,6 @@ export interface VoiceChatResponse {
   snapshot: VoiceCustomerSnapshot;
 }
 
-function toSafeActions(
-  calls: Array<{ name: string; args: Record<string, unknown> }>,
-  validProductIds: Set<number>,
-  bagBalance: number,
-): VoiceCartAction[] {
-  const actions: VoiceCartAction[] = [];
-  for (const call of calls) {
-    if (call.name === 'set_cart_item') {
-      const productId = Math.trunc(Number(call.args.productId));
-      const qty = Math.max(0, Math.min(99, Math.trunc(Number(call.args.qty))));
-      if (Number.isFinite(productId) && validProductIds.has(productId) && Number.isFinite(qty)) {
-        actions.push({ type: 'set_cart_item', productId, qty });
-      }
-    } else if (call.name === 'set_return_bags') {
-      const rawQty = Math.trunc(Number(call.args.qty));
-      if (Number.isFinite(rawQty)) {
-        const clamped = Math.max(0, Math.min(Math.max(0, bagBalance), rawQty));
-        actions.push({ type: 'set_return_bags', qty: clamped });
-      }
-    } else if (call.name === 'clear_cart') {
-      actions.push({ type: 'clear_cart' });
-    } else if (call.name === 'open_track_page') {
-      const orderId = typeof call.args.orderId === 'string' && call.args.orderId.trim() ? call.args.orderId.trim() : undefined;
-      actions.push({ type: 'open_track_page', orderId });
-    }
-  }
-  return actions;
-}
-
 @Injectable()
 export class VoiceSessionService {
   constructor(
@@ -76,31 +49,44 @@ export class VoiceSessionService {
   ) {}
 
   async getCustomerSnapshot(user: User): Promise<VoiceCustomerSnapshot> {
-    const [activeProducts, recentOrders, bagBalance, shopStatus] = await Promise.all([
-      this.db.select().from(products).where(eq(products.active, true)),
-      this.db
-        .select()
-        .from(orders)
-        .where(eq(orders.customerId, user.id))
-        .orderBy(desc(orders.createdAt))
-        .limit(5),
+    const [activeProducts, recentOrders, bagBalance, shopStatus, userAddresses, activeStations, userRow] = await Promise.all([
+      this.db.select().from(products).where(eq(products.active, true)).orderBy(asc(products.id)),
+      this.db.select().from(orders).where(eq(orders.customerId, user.id)).orderBy(desc(orders.createdAt)).limit(5),
       this.bagLedger.balance(user.id),
       this.shopConfig.getStatus(),
+      this.db.select().from(addresses).where(eq(addresses.userId, user.id)).orderBy(desc(addresses.createdAt)).limit(5),
+      this.db.select().from(waterStations).where(eq(waterStations.active, true)).orderBy(asc(waterStations.id)),
+      this.db.select({ creditLimitSatang: users.creditLimitSatang }).from(users).where(eq(users.id, user.id)).limit(1),
     ]);
+
+    const latestAddr = userAddresses[0];
+    let defaultStationId: number | null = activeStations[0]?.id ?? null;
+    if (latestAddr && activeStations.length > 0) {
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (const st of activeStations) {
+        const d = haversineKm(latestAddr.lat, latestAddr.lng, st.lat, st.lng);
+        if (d < bestDist) {
+          bestDist = d;
+          defaultStationId = st.id;
+        }
+      }
+    }
 
     return {
       customerName: user.name,
       bagBalance,
+      creditLimitSatang: userRow[0]?.creditLimitSatang ?? 100000,
       shopOpen: shopStatus.canOrder,
       shopStatus: shopStatus.status,
       shopMessage: shopStatus.message,
       catalog: activeProducts.map((p) => ({
-        id: p.id,
-        sku: p.sku,
-        name: p.name,
-        priceSatang: p.priceSatang,
-        isReturnable: p.isReturnable,
+        id: p.id, sku: p.sku, name: p.name, priceSatang: p.priceSatang, isReturnable: p.isReturnable,
       })),
+      savedAddresses: userAddresses.map((a) => ({ id: a.id, label: a.label, detail: a.detail, lat: a.lat, lng: a.lng })),
+      stations: activeStations.map((s) => ({
+        id: s.id, code: s.code, name: s.name, addressDetail: s.addressDetail, region: s.region, lat: s.lat, lng: s.lng,
+      })),
+      defaultStationId,
       orders: recentOrders.map((row) => summarizeOrderForVoice(row)),
     };
   }
@@ -117,12 +103,13 @@ export class VoiceSessionService {
     return { row, apiKey };
   }
 
-  async createLiveSession(user: User): Promise<VoiceSessionResponse> {
+  async createLiveSession(user: User, opts?: { resumeContext?: string }): Promise<VoiceSessionResponse> {
     const { row, apiKey } = await this.loadActiveSettings();
     const snapshot = await this.getCustomerSnapshot(user);
     const systemInstruction = buildVoiceSystemPrompt({
       botName: row.botName,
       systemPromptExtra: row.systemPromptExtra,
+      resumeContext: opts?.resumeContext,
       snapshot,
     });
     const { token, expireTime } = await this.gemini.createEphemeralToken({
@@ -172,7 +159,7 @@ export class VoiceSessionService {
       },
     });
     const validIds = new Set(snapshot.catalog.map((p) => p.id));
-    const actions = toSafeActions(result.functionCalls, validIds, snapshot.bagBalance);
+    const actions = toSafeVoiceActions(result.functionCalls, validIds, snapshot.bagBalance);
     if (inbox) await this.chatInbox?.recordBotReply(inbox.threadId, result.reply);
     return { reply: result.reply, actions, snapshot };
   }

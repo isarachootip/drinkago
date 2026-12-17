@@ -2,15 +2,23 @@ import { voiceApi, VoiceCartAction } from '../api/voice-api';
 import { PcmAudioPlayer } from './pcm-audio';
 import { parseLiveFunctionCall } from './voice-actions';
 import { VoiceLogEntry } from './voice-call-state';
+import { isPureForeignScriptNoise } from './voice-recovery';
+
+export interface LiveToolExecutionResult {
+  ok: boolean;
+  [key: string]: unknown;
+}
 
 export interface LiveMessageDeps {
   customerUser: string;
   ws: WebSocket | null;
   player: PcmAudioPlayer | null;
-  onActions: (actions: VoiceCartAction[]) => string[];
+  onAction: (action: VoiceCartAction) => Promise<LiveToolExecutionResult> | LiveToolExecutionResult;
   onSetupComplete: () => void;
   onActivity: () => void;
+  onModelTurnDone?: () => void;
   onStartNewBubble: () => void;
+  onUsageMetadata?: (promptTokens: number) => void;
   onLog: (sender: VoiceLogEntry['sender'], text: string, forceNew?: boolean) => void;
 }
 
@@ -27,6 +35,11 @@ export async function processLiveServerMessage(raw: string, deps: LiveMessageDep
     return;
   }
 
+  const usage = msg.usageMetadata as { promptTokenCount?: number } | undefined;
+  if (typeof usage?.promptTokenCount === 'number' && usage.promptTokenCount > 0) {
+    deps.onUsageMetadata?.(usage.promptTokenCount);
+  }
+
   const serverContent = msg.serverContent as Record<string, unknown> | undefined;
   if (serverContent?.interrupted) {
     deps.player?.stopAll();
@@ -41,24 +54,25 @@ export async function processLiveServerMessage(raw: string, deps: LiveMessageDep
       if (inline?.data && inline.mimeType?.startsWith('audio/pcm')) {
         deps.player?.enqueueBase64(inline.data);
       }
-      if (typeof part.text === 'string' && part.text.trim()) {
+      if (typeof part.text === 'string' && part.text.trim() && !isPureForeignScriptNoise(part.text)) {
         deps.onLog('bot', part.text);
       }
     }
   }
 
   const outTrans = serverContent?.outputTranscription as { text?: string } | undefined;
-  if (outTrans?.text) {
+  if (outTrans?.text && !isPureForeignScriptNoise(outTrans.text)) {
     deps.onActivity();
     deps.onLog('bot', outTrans.text);
   }
   const inTrans = serverContent?.inputTranscription as { text?: string } | undefined;
-  if (inTrans?.text) {
+  if (inTrans?.text && !isPureForeignScriptNoise(inTrans.text)) {
     deps.onActivity();
     deps.onLog('user', inTrans.text);
   }
   if (serverContent?.turnComplete) {
     deps.onStartNewBubble();
+    deps.onModelTurnDone?.();
   }
 
   const toolCall = msg.toolCall as {
@@ -76,18 +90,19 @@ export async function processLiveServerMessage(raw: string, deps: LiveMessageDep
             name,
             response: snap
               ? { bagBalance: snap.bagBalance, orders: snap.orders, shopOpen: snap.shopOpen }
-              : { error: 'ไม่สามารถดึงสถานะได้' },
+              : { ok: false, error: 'ไม่สามารถดึงสถานะได้' },
           };
         }
         const action = parseLiveFunctionCall(name, fc.args);
         if (action) {
-          const notes = deps.onActions([action]);
-          notes.forEach((n) => deps.onLog('system', n, true));
-          return { id: fc.id, name, response: { ok: true, notes } };
+          const res = await deps.onAction(action);
+          return { id: fc.id, name, response: res };
         }
-        return { id: fc.id, name, response: { ok: false } };
+        return { id: fc.id, name, response: { ok: false, error: `Unknown tool ${name}` } };
       }),
     );
-    deps.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+    if (deps.ws?.readyState === WebSocket.OPEN) {
+      deps.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+    }
   }
 }

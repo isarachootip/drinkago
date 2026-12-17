@@ -39,6 +39,7 @@ import { VoiceConfigService } from './voice/voice-config.service';
 import { VoiceController } from './voice/voice.controller';
 import { DefaultVoiceGeminiClient, VOICE_GEMINI_CLIENT } from './voice/voice-gemini.client';
 import { VoiceLineSyncService } from './voice/voice-line-sync.service';
+import { VoiceOrderService } from './voice/voice-order.service';
 import { VoiceSessionService } from './voice/voice-session.service';
 
 @Controller('health')
@@ -96,6 +97,7 @@ export class AppModule {
         VoiceConfigService,
         VoiceSessionService,
         VoiceLineSyncService,
+        VoiceOrderService,
         IdempotencyService,
         IdempotencyInterceptor,
         { provide: LINE_AUDIO_FETCHER, useClass: DefaultLineAudioFetcher },

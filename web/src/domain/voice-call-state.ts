@@ -1,4 +1,4 @@
-export type VoiceCallStatus = 'idle' | 'connecting' | 'listening' | 'speaking' | 'error';
+export type VoiceCallStatus = 'idle' | 'connecting' | 'listening' | 'speaking' | 'submitting' | 'ordered' | 'error';
 export type MicMode = 'PTT' | 'AUTO';
 
 export interface VoiceLogEntry {

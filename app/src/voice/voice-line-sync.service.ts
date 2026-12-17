@@ -7,7 +7,7 @@ import { buildSignedCustomerUrl } from '../common/password';
 import { APP_CONFIG, AppConfig } from '../config';
 import { Db, DB } from '../db/db';
 import { LineCartItem, lineCartSessions, products } from '../db/schema';
-import { buildCartFlex } from '../line/line-flex.templates';
+import { buildCartFlex, buildOrderTicketFlex } from '../line/line-flex.templates';
 import { ShopConfigService } from '../shop-config/shop-config.service';
 
 export interface SyncLineCartInput {
@@ -131,6 +131,46 @@ export class VoiceLineSyncService {
       return true;
     } catch (e) {
       this.log.warn(`LINE push voice cart failed: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
+  async pushOrderTicketToLine(params: {
+    user: User;
+    order: { id: string; code: string; deliveryOtp: string; totalSatang: number; expectBagReturn: number; paymentMethod: 'PROMPTPAY' | 'CASH' | 'CREDIT' };
+    addressDetail: string;
+    items: LineCartItem[];
+  }): Promise<boolean> {
+    if (!this.cfg.LINE_CHANNEL_ACCESS_TOKEN) return false;
+    try {
+      const flex = buildOrderTicketFlex({
+        orderId: params.order.id,
+        orderCode: params.order.code,
+        deliveryOtp: params.order.deliveryOtp,
+        customerName: params.user.name,
+        addressDetail: params.addressDetail,
+        items: params.items,
+        totalSatang: params.order.totalSatang,
+        expectBagReturn: params.order.expectBagReturn,
+        paymentMethod: params.order.paymentMethod,
+        promptpayId: this.cfg.PROMPTPAY_ID,
+        promptpayAccountName: this.cfg.PROMPTPAY_ACCOUNT_NAME,
+        publicWebUrl: this.cfg.PUBLIC_WEB_URL,
+        lineUserId: params.user.lineUserId,
+        liffId: this.cfg.LINE_LIFF_ID,
+      });
+      const res = await fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.cfg.LINE_CHANNEL_ACCESS_TOKEN}` },
+        body: JSON.stringify({ to: params.user.lineUserId, messages: [flex] }),
+      });
+      if (!res.ok) {
+        this.log.warn(`LINE push voice order HTTP ${res.status}: ${await res.text()}`);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      this.log.warn(`LINE push voice order failed: ${(err as Error).message}`);
       return false;
     }
   }

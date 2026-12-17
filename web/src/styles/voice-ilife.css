@@ -1,0 +1,173 @@
+/* ilife Blue & Pink Voice Studio — inspired by richmenu-ilife-default.jpg */
+.ilife-voice-room {
+  min-height: calc(100dvh - 48px);
+  background:
+    radial-gradient(circle at 8% 6%, rgba(236, 72, 153, 0.12), transparent 36%),
+    radial-gradient(circle at 92% 12%, rgba(14, 165, 233, 0.18), transparent 42%),
+    linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 55%, #f8fafc 100%);
+  color: #0f2942;
+  padding: 16px 14px 28px;
+}
+
+.ilife-voice-shell {
+  max-width: 940px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ilife-voice-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .ilife-voice-room {
+    padding: 22px 20px 32px;
+  }
+  .ilife-voice-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 18px;
+  }
+}
+
+.ilife-panel {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #bae6fd;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.08), 0 1px 3px rgba(15, 41, 66, 0.05);
+  backdrop-filter: blur(8px);
+}
+
+.ilife-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 46%, #e11d8f 100%);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(225, 29, 143, 0.24), 0 4px 12px rgba(2, 132, 199, 0.22);
+}
+
+.ilife-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.ilife-orb {
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, box-shadow 0.2s ease;
+}
+
+.ilife-orb-idle {
+  background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 100%);
+  border: 1.5px solid #7dd3fc;
+  color: #0284c7;
+}
+
+.ilife-orb-listening {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  box-shadow: 0 0 24px rgba(14, 165, 233, 0.45);
+}
+
+.ilife-orb-speaking {
+  background: linear-gradient(135deg, #ec4899 0%, #e11d8f 52%, #0284c7 100%);
+  color: #ffffff;
+  box-shadow: 0 0 28px rgba(236, 72, 153, 0.45);
+}
+
+.ilife-orb-muted {
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  color: #64748b;
+}
+
+.ilife-bubble-user {
+  background: #fce7f3;
+  border: 1px solid #f9a8d4;
+  color: #500724;
+  margin-left: 28px;
+  border-radius: 16px 16px 4px 16px;
+}
+
+.ilife-bubble-bot {
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  color: #0c4a6e;
+  margin-right: 28px;
+  border-radius: 16px 16px 16px 4px;
+}
+
+.ilife-dock {
+  position: sticky;
+  bottom: 10px;
+  z-index: 20;
+  box-shadow: 0 -6px 26px rgba(2, 132, 199, 0.14), 0 8px 24px rgba(15, 41, 66, 0.08);
+}
+
+.ilife-success-card {
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
+  border: 1.5px solid #10b981;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.18);
+  animation: ilifeCardPop 0.28s ease-out;
+}
+
+@keyframes ilifeCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ilifePing {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  75%, 100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.ilife-ping-dot {
+  position: relative;
+  display: inline-flex;
+  width: 10px;
+  height: 10px;
+}
+
+.ilife-ping-dot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #10b981;
+  animation: ilifePing 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.ilife-ping-dot::after {
+  content: '';
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #059669;
+}

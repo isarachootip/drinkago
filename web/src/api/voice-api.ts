@@ -1,117 +1,24 @@
-import { z } from 'zod';
 import { requestJson } from './role-api';
+import {
+  AdminVoiceConfig,
+  adminVoiceConfigSchema,
+  CreateVoiceOrderResponse,
+  createVoiceOrderResponseSchema,
+  PublicVoiceConfig,
+  publicVoiceConfigSchema,
+  syncLineCartResponseSchema,
+  VoiceChatReply,
+  voiceChatResponseSchema,
+  voiceExternalLinkSchema,
+  VoicePaymentMethod,
+  VoiceSessionPayload,
+  voiceSessionSchema,
+  VoiceSnapshot,
+  voiceSnapshotSchema,
+  voiceTestResponseSchema,
+} from './voice-api-schemas';
 
-export const publicVoiceConfigSchema = z.object({
-  enabled: z.boolean(),
-  lineEnabled: z.boolean().default(false),
-  webEnabled: z.boolean().default(false),
-  liffVoiceEnabled: z.boolean().default(false),
-  ready: z.boolean(),
-  botName: z.string(),
-  maxDurationSec: z.number(),
-  silenceTimeoutSec: z.number(),
-});
-
-export const adminVoiceConfigSchema = z.object({
-  enabled: z.boolean(),
-  lineEnabled: z.boolean(),
-  webEnabled: z.boolean(),
-  hasApiKey: z.boolean(),
-  apiKeySource: z.enum(['database', 'env', 'none']),
-  apiKeyMasked: z.string().nullable(),
-  model: z.string(),
-  chatModel: z.string(),
-  voiceName: z.string(),
-  allowedVoices: z.array(z.string()),
-  botName: z.string(),
-  maxDurationSec: z.number(),
-  silenceTimeoutSec: z.number(),
-  systemPromptExtra: z.string(),
-  updatedAt: z.string(),
-});
-
-export const voiceOrderSummarySchema = z.object({
-  id: z.string(),
-  code: z.string(),
-  status: z.string(),
-  statusLabelTh: z.string(),
-  totalBaht: z.number(),
-  paymentMethod: z.string(),
-  paymentStatus: z.string(),
-  expectBagReturn: z.number(),
-  deliveryOtp: z.string().nullable(),
-  createdAt: z.string(),
-});
-
-export const voiceSnapshotSchema = z.object({
-  customerName: z.string(),
-  bagBalance: z.number(),
-  shopOpen: z.boolean(),
-  shopStatus: z.enum(['OPEN', 'CLOSED', 'BUSY']),
-  shopMessage: z.string(),
-  catalog: z.array(
-    z.object({
-      id: z.number(),
-      sku: z.string(),
-      name: z.string(),
-      priceSatang: z.number(),
-      isReturnable: z.boolean(),
-    }),
-  ),
-  orders: z.array(voiceOrderSummarySchema),
-});
-
-export const voiceCartActionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('set_cart_item'), productId: z.number(), qty: z.number() }),
-  z.object({ type: z.literal('set_return_bags'), qty: z.number() }),
-  z.object({ type: z.literal('clear_cart') }),
-  z.object({ type: z.literal('open_track_page'), orderId: z.string().optional() }),
-]);
-
-export const voiceSessionSchema = z.object({
-  token: z.string(),
-  expireTime: z.string(),
-  apiVersion: z.literal('v1alpha'),
-  model: z.string(),
-  voiceName: z.string(),
-  botName: z.string(),
-  maxDurationSec: z.number(),
-  silenceTimeoutSec: z.number(),
-  snapshot: voiceSnapshotSchema,
-});
-
-export const voiceChatResponseSchema = z.object({
-  reply: z.string(),
-  actions: z.array(voiceCartActionSchema),
-  snapshot: voiceSnapshotSchema,
-});
-
-export const voiceTestResponseSchema = z.object({
-  ok: z.literal(true),
-  model: z.string(),
-  latencyMs: z.number(),
-});
-
-export const voiceExternalLinkSchema = z.object({
-  url: z.string(),
-  liffUrl: z.string().nullable(),
-  lineOaUrl: z.string(),
-});
-
-export const syncLineCartResponseSchema = z.object({
-  syncedCount: z.number(),
-  totalSatang: z.number(),
-  expectBagReturn: z.number(),
-  pushedToLine: z.boolean(),
-  lineOaUrl: z.string(),
-});
-
-export type PublicVoiceConfig = z.infer<typeof publicVoiceConfigSchema>;
-export type AdminVoiceConfig = z.infer<typeof adminVoiceConfigSchema>;
-export type VoiceSnapshot = z.infer<typeof voiceSnapshotSchema>;
-export type VoiceCartAction = z.infer<typeof voiceCartActionSchema>;
-export type VoiceSessionPayload = z.infer<typeof voiceSessionSchema>;
-export type VoiceChatReply = z.infer<typeof voiceChatResponseSchema>;
+export * from './voice-api-schemas';
 
 export interface UpdateVoiceConfigPayload {
   enabled?: boolean;
@@ -126,6 +33,22 @@ export interface UpdateVoiceConfigPayload {
   maxDurationSec?: number;
   silenceTimeoutSec?: number;
   systemPromptExtra?: string;
+}
+
+export interface CreateVoiceOrderPayload {
+  items: Array<{ productId: number; qty: number }>;
+  addressId?: string;
+  newAddressDetail?: string;
+  addressLabel?: string;
+  lat?: number;
+  lng?: number;
+  stationId?: number;
+  expectBagReturn: number;
+  paymentMethod: VoicePaymentMethod;
+  note?: string;
+  channel?: 'LINE' | 'WEB';
+  transcriptSummary?: string;
+  pushToLine?: boolean;
 }
 
 export const voiceApi = {
@@ -147,10 +70,26 @@ export const voiceApi = {
       await requestJson('/admin/voice-config/test', { method: 'POST', body, useStaffToken: true, userOverride: user }),
     ),
 
-  createSession: async (customerUser: string): Promise<VoiceSessionPayload> =>
+  createSession: async (customerUser: string, opts?: { resumeContext?: string }): Promise<VoiceSessionPayload> =>
     voiceSessionSchema.parse(
-      await requestJson('/voice/session', { method: 'POST', body: {}, userOverride: customerUser }),
+      await requestJson('/voice/session', {
+        method: 'POST',
+        body: opts?.resumeContext ? { resumeContext: opts.resumeContext } : {},
+        userOverride: customerUser,
+      }),
     ),
+
+  createOrder: async (body: CreateVoiceOrderPayload, customerUser: string): Promise<CreateVoiceOrderResponse> =>
+    createVoiceOrderResponseSchema.parse(
+      await requestJson('/voice/orders', { method: 'POST', body, userOverride: customerUser }),
+    ),
+
+  logInboxSummary: async (body: { channel: 'LINE' | 'WEB'; summary: string }, customerUser: string) =>
+    requestJson<{ ok: boolean; recorded: boolean }>('/voice/inbox-log', {
+      method: 'POST',
+      body,
+      userOverride: customerUser,
+    }),
 
   chat: async (
     body: { message: string; history: Array<{ role: 'user' | 'model'; text: string }> },

@@ -128,7 +128,12 @@ export function useGeminiLiveVoice({ customerUser, initialMicMode = 'PTT', onAct
       ws.onmessage = async (ev) => {
         const text = ev.data instanceof Blob ? await ev.data.text() : String(ev.data);
         await processLiveServerMessage(text, {
-          customerUser, ws: wsRef.current, player: playerRef.current, onActions,
+          customerUser, ws: wsRef.current, player: playerRef.current,
+          onAction: (action) => {
+            const notes = onActions([action]);
+            notes.forEach((n) => pushLog('system', n, true));
+            return { ok: true, notes };
+          },
           onSetupComplete: handleSetupComplete,
           onActivity: () => { lastActivityRef.current = Date.now(); },
           onStartNewBubble: () => { startNewBubbleRef.current = true; },

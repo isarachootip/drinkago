@@ -10,6 +10,7 @@ import { PickupModal } from './components/PickupModal';
 import { ProductionEntryGate } from './components/ProductionEntryGate';
 import { StaffLoginCard } from './components/StaffLoginCard';
 import { TopAuthBar } from './components/TopAuthBar';
+import { VoiceRoomProvider } from './context/VoiceRoomContext';
 import { safeLiffLogout, tryAutoLoginWithLiff } from './domain/liff-auth';
 import {
   AppRoleTab, clearAllAuthSessions, CUSTOMER_USER_STORAGE_KEY, isDemoUnlocked,
@@ -99,7 +100,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div dir={dir} style={{ maxWidth: activeTab === 'admin' || showTraining ? 980 : 480, minHeight: '100vh', margin: '0 auto', background: '#F8FAFC', display: 'flex', flexDirection: 'column', boxShadow: '0 0 32px rgba(15, 23, 42, 0.08)', transition: 'max-width 0.2s ease' }}>
+    <div dir={dir} style={{ maxWidth: activeTab === 'admin' || showTraining || (activeTab === 'customer' && custScreen === 'voice') ? 980 : 480, minHeight: '100vh', margin: '0 auto', background: '#F8FAFC', display: 'flex', flexDirection: 'column', boxShadow: '0 0 32px rgba(15, 23, 42, 0.08)', transition: 'max-width 0.2s ease' }}>
       <TopAuthBar
         identity={identity} activeTab={activeTab} showTraining={showTraining}
         onSelectTab={(tab) => { setShowTraining(false); setShowStaffLogin(false); setAdminViewTab(tab); }}
@@ -130,17 +131,26 @@ export const App: React.FC = () => {
         <ProductionEntryGate onOpenStaffLogin={() => setShowStaffLogin(true)} onUnlockDemo={() => { unlockDemoMode(); setDemoUnlocked(true); }} onNotify={showNotice} />
       ) : (
         <>
-          {activeTab === 'customer' && (custScreen === 'voice' ? (
-            <CustomerVoicePage key={customerUser} customerUser={customerUser} onGoShop={() => setCustScreen('shop')} onGoTrack={() => setCustScreen('track')} onNotify={showNotice} />
-          ) : custScreen === 'events' ? (
-            <CustomerEventsPage initialViewMode={resolveInitialEventsViewMode()} onNotify={showNotice} />
-          ) : custScreen === 'stations' ? (
-            <CustomerStationsPage initialRegion={resolveInitialRegionParam()} onBackToShop={() => setCustScreen('shop')} onNotify={showNotice} />
-          ) : custScreen === 'shop' ? (
-            <CustomerOrderPage key={customerUser} customerUser={customerUser} onOrderCreated={(id) => { setTrackedOrderId(id); setCustScreen('track'); }} onGoTrack={() => setCustScreen('track')} onGoStations={() => setCustScreen('stations')} onGoEvents={() => setCustScreen('events')} onNotify={showNotice} />
-          ) : (
-            <CustomerTrackPage key={customerUser} customerUser={customerUser} initialOrderId={trackedOrderId} onBackToShop={() => setCustScreen('shop')} onNotify={showNotice} />
-          ))}
+          {activeTab === 'customer' && (
+            <VoiceRoomProvider
+              key={customerUser}
+              customerUser={customerUser}
+              onOpenTrack={(orderId) => { if (orderId) setTrackedOrderId(orderId); setCustScreen('track'); }}
+              onNotify={showNotice}
+            >
+              {custScreen === 'voice' ? (
+                <CustomerVoicePage customerUser={customerUser} onGoShop={() => setCustScreen('shop')} onGoTrack={(orderId) => { if (orderId) setTrackedOrderId(orderId); setCustScreen('track'); }} onNotify={showNotice} />
+              ) : custScreen === 'events' ? (
+                <CustomerEventsPage initialViewMode={resolveInitialEventsViewMode()} onNotify={showNotice} />
+              ) : custScreen === 'stations' ? (
+                <CustomerStationsPage initialRegion={resolveInitialRegionParam()} onBackToShop={() => setCustScreen('shop')} onNotify={showNotice} />
+              ) : custScreen === 'shop' ? (
+                <CustomerOrderPage customerUser={customerUser} onOrderCreated={(id) => { setTrackedOrderId(id); setCustScreen('track'); }} onGoTrack={() => setCustScreen('track')} onGoStations={() => setCustScreen('stations')} onGoEvents={() => setCustScreen('events')} onOpenVoiceRoom={() => setCustScreen('voice')} onNotify={showNotice} />
+              ) : (
+                <CustomerTrackPage customerUser={customerUser} initialOrderId={trackedOrderId} onBackToShop={() => setCustScreen('shop')} onOpenVoiceRoom={() => setCustScreen('voice')} onNotify={showNotice} />
+              )}
+            </VoiceRoomProvider>
+          )}
           {activeTab === 'rider' && (rider.riderScreen === 'jobs' || !rider.activeJob ? (
             <RiderJobsPage jobs={rider.jobs} selectedJob={rider.activeJob} selectedDetail={rider.selectedDetail} settings={settings} loading={rider.loading} onSelectJob={(j) => rider.setSelectedJobId(j.id)} onPrimaryAction={rider.handlePrimaryAction} onOpenSettings={() => setShowSettings(true)} onRefresh={() => rider.loadJobs(settings)} />
           ) : (
