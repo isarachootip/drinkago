@@ -83,8 +83,9 @@ test/                            unit + e2e
 | POST | `/voice/session` | customer, admin | ออก Ephemeral Token (ใช้ครั้งเดียว, `v1alpha`) สำหรับคุยเสียงผ่าน Gemini Live API พร้อมบริบทสินค้า/ออเดอร์ |
 | POST | `/voice/chat` | customer, admin | แชทพิมพ์กับ Gemini AI (Fallback) สั่งน้ำลงตะกร้าและสอบถามสถานะออเดอร์/ยอดถุงค้าง |
 | GET | `/voice/my-status` | customer, admin | ดึงสถานะออเดอร์ล่าสุด ยอดถุงค้าง และ OTP (ซ่อน OTP อัตโนมัติหลังส่งมอบ) สำหรับผู้ช่วยเสียง |
-| GET/PATCH | `/admin/voice-config` | admin | ตั้งค่า Google Gemini API Key (เข้ารหัส AES-256-GCM ใน DB), เปิด/ปิด Voicebot, เลือกโมเดล/เสียง/เวลาจำกัด |
+| GET/PATCH | `/admin/voice-config` | admin | ตั้งค่า Google Gemini API Key (เข้ารหัส AES-256-GCM ใน DB), แยกสวิตช์เปิด/ปิด LINE OA (หลัก) และ Webapp (เสริม), เลือกโมเดล/เสียง/เวลาจำกัด |
 | POST | `/admin/voice-config/test` | admin | ทดสอบการเชื่อมต่อ Google Gemini API Key และชื่อโมเดลจากหน้า Admin |
+| POST | `/line/webhook` | LINE | ตรวจลายเซ็น + รับคลิปเสียง (`.m4a`) / ข้อความธรรมชาติเข้า Gemini AI เพื่อจัดตะกร้า LINE และตอบกลับด้วย Flex Card |
 | GET/POST/PATCH/DELETE | `/admin/products`, `/admin/products/:id` | warehouse, admin | บริหารจัดการ Product Master (SKU/ชื่อ/ราคา/ถุงคืน/รูปภาพสไตล์ ODM + Hard/Soft Delete) |
 | GET | `/events?window=` | ทุกบทบาท (Public) | รายการตารางกิจกรรมพบปะทีม `ilife` ที่เปิดแสดงผล (รองรับ `window=30d` กรองเฉพาะกิจกรรมตั้งแต่วันนี้ถึงอีก 30 วันข้างหน้า เรียงงานใกล้สุดขึ้นก่อน หรือ `window=all`) |
 | GET/POST/PATCH/DELETE | `/admin/events`, `/admin/events/:id` | warehouse, admin | จัดการตารางกิจกรรมพบปะ (วัน/เวลา/สถานที่/เบอร์โทร/พิกัดแผนที่ Google Maps) |

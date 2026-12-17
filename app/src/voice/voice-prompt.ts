@@ -35,6 +35,7 @@ export type VoiceCartAction =
   | { type: 'set_cart_item'; productId: number; qty: number }
   | { type: 'set_return_bags'; qty: number }
   | { type: 'clear_cart' }
+  | { type: 'show_menu' }
   | { type: 'open_track_page'; orderId?: string };
 
 const STATUS_LABELS_TH: Record<string, string> = {
@@ -89,9 +90,10 @@ export function summarizeOrderForVoice(row: {
 export function buildVoiceSystemPrompt(params: {
   botName: string;
   systemPromptExtra?: string;
+  channel?: 'line' | 'web';
   snapshot: VoiceCustomerSnapshot;
 }): string {
-  const { botName, systemPromptExtra, snapshot } = params;
+  const { botName, systemPromptExtra, channel = 'web', snapshot } = params;
   const catalogLines = snapshot.catalog
     .map((p) => `- productId=${p.id} | ${p.name} (SKU: ${p.sku}) ราคา ${(p.priceSatang / 100).toFixed(0)} บาท${p.isReturnable ? ' [มีถุงคืน]' : ''}`)
     .join('\n');
@@ -119,9 +121,11 @@ export function buildVoiceSystemPrompt(params: {
     `\nออเดอร์ล่าสุดของลูกค้า:\n${orderLines}`,
     extraBlock,
     'กฎการทำงานที่ต้องยึดถือ:',
-    '1. เมื่อลูกค้าต้องการสั่งน้ำดื่ม ปรับจำนวน หรือลบสินค้า ให้เรียก tool `set_cart_item` หรือ `clear_cart` โดยใช้ productId จากรายการสินค้าข้างต้นเท่านั้น และแจ้งลูกค้าให้กดปุ่ม "ยืนยันคำสั่งซื้อ" บนหน้าจอด้วยตนเอง (ห้ามแจ้งว่าสร้างออเดอร์สำเร็จแล้วก่อนลูกค้ากดยืนยัน)',
+    channel === 'line'
+      ? '1. คุณกำลังคุยกับลูกค้าในห้องแชท LINE OA โดยตรง เมื่อลูกค้าสั่งน้ำ ปรับจำนวน หรือลบสินค้า ให้เรียก tool `set_cart_item` หรือ `clear_cart` โดยใช้ productId ที่มีอยู่จริงเท่านั้น แล้วแจ้งลูกค้าให้กดปุ่ม "ดำเนินการสั่งซื้อ" บนการ์ดตะกร้าในแชท LINE เพื่อยืนยันที่อยู่และชำระเงิน'
+      : '1. เมื่อลูกค้าต้องการสั่งน้ำดื่ม ปรับจำนวน หรือลบสินค้า ให้เรียก tool `set_cart_item` หรือ `clear_cart` โดยใช้ productId จากรายการสินค้าข้างต้นเท่านั้น และแจ้งลูกค้าให้กดปุ่ม "ยืนยันคำสั่งซื้อ" บนหน้าจอด้วยตนเอง (ห้ามแจ้งว่าสร้างออเดอร์สำเร็จแล้วก่อนลูกค้ากดยืนยัน)',
     '2. เมื่อลูกค้าระบุจำนวนถุงเปล่าที่จะคืน ให้เรียก tool `set_return_bags` โดยไม่เกินยอดถุงค้างปัจจุบัน',
-    '3. เมื่อลูกค้าถามสถานะออเดอร์ ยอดถุงค้าง หรือรหัส OTP ให้เรียก tool `get_order_status` เพื่อดึงข้อมูลล่าสุด และตอบอย่างกระชับ หากลูกค้าอยากดูหน้าติดตามให้เรียก `open_track_page`',
+    '3. เมื่อลูกค้าถามสถานะออเดอร์ ยอดถุงค้าง หรือรหัส OTP ให้เรียก tool `get_order_status` เพื่อดึงข้อมูลล่าสุด และตอบอย่างกระชับ หากลูกค้าขอดูเมนูสินค้าให้เรียก `show_menu`',
     '4. ห้ามแต่งราคาสินค้า สถานะออเดอร์ หรือรหัส OTP ขึ้นเอง หากร้านปิดหรือติด Busy ให้แจ้งสถานะร้านอย่างสุภาพ',
   ].join('\n');
 }
@@ -159,6 +163,11 @@ export function buildVoiceToolDeclarations(): FunctionDeclaration[] {
     {
       name: 'get_order_status',
       description: 'ดึงสถานะออเดอร์ล่าสุด ยอดถุงค้าง และรหัส OTP (เฉพาะออเดอร์ที่ยังไม่ส่งมอบ) ของลูกค้าคนนี้',
+      parameters: { type: Type.OBJECT, properties: {} },
+    },
+    {
+      name: 'show_menu',
+      description: 'แสดงรายการเมนูสินค้าทั้งหมดของร้านให้ลูกค้าดู',
       parameters: { type: Type.OBJECT, properties: {} },
     },
     {

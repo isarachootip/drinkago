@@ -144,4 +144,48 @@ export class LineCartService {
     if (clearItems) patch.items = [];
     await this.db.update(lineCartSessions).set(patch).where(eq(lineCartSessions.lineUserId, lineUserId));
   }
+
+  /** ตั้งจำนวนสินค้าในตะกร้า LINE โดยตรง (ใช้โดย Gemini AI Voicebot ในแชท LINE) */
+  async setItemQty(
+    lineUserId: string,
+    productId: number,
+    qty: number,
+  ): Promise<{ blockedMessage?: string; items: LineCartItem[] }> {
+    const safeQty = Math.max(0, Math.min(99, Math.trunc(qty)));
+    if (safeQty > 0) {
+      const shop = await this.shopConfig.getStatus();
+      if (!shop.canOrder) return { blockedMessage: formatShopBlockedLineReply(shop), items: [] };
+    }
+    const [prod] = await this.db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, productId), eq(products.active, true)))
+      .limit(1);
+    const session = await this.getSession(lineUserId);
+    const items: LineCartItem[] = [...(session.items ?? [])];
+    if (!prod) return { items };
+
+    const idx = items.findIndex((i) => i.productId === prod.id);
+    if (safeQty === 0) {
+      if (idx >= 0) items.splice(idx, 1);
+    } else if (idx >= 0) {
+      items[idx] = { ...items[idx], qty: safeQty, priceSatang: prod.priceSatang, name: prod.name };
+    } else {
+      items.push({ productId: prod.id, name: prod.name, priceSatang: prod.priceSatang, isReturnable: prod.isReturnable, qty: safeQty });
+    }
+    await this.db
+      .update(lineCartSessions)
+      .set({ items, state: items.length > 0 ? 'SHOPPING' : null, updatedAt: new Date() })
+      .where(eq(lineCartSessions.lineUserId, lineUserId));
+    return { items };
+  }
+
+  async patchTempData(lineUserId: string, patch: Partial<LineCartTempData>) {
+    const session = await this.getSession(lineUserId);
+    const merged: LineCartTempData = { ...(session.tempData ?? {}), ...patch };
+    await this.db
+      .update(lineCartSessions)
+      .set({ tempData: merged, updatedAt: new Date() })
+      .where(eq(lineCartSessions.lineUserId, lineUserId));
+  }
 }

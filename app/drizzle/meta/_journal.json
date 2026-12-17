@@ -71,6 +71,13 @@
       "when": 1797489064278,
       "tag": "0009_lovely_machine_man",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797495221412,
+      "tag": "0010_light_vapor",
+      "breakpoints": true
     }
   ]
 }

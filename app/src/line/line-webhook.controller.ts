@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Inject, Logger, Post, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Inject, Logger, Optional, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import {
 import { LinePaymentReorderService } from './line-payment-reorder.service';
 import { LineRichMenuService } from './line-rich-menu.service';
 import { LineStatusService } from './line-status.service';
+import { LineVoiceAiService } from './line-voice-ai.service';
 
 const syncRichMenuSchema = z.object({ imageUrl: z.string().trim().max(500).nullable().optional() });
 
@@ -51,6 +52,7 @@ export class LineWebhookController {
     private readonly paymentReorder: LinePaymentReorderService,
     private readonly richMenu: LineRichMenuService,
     private readonly statusService: LineStatusService,
+    @Optional() private readonly lineVoiceAi?: LineVoiceAiService,
   ) {}
 
   @Post('line/webhook')
@@ -64,18 +66,11 @@ export class LineWebhookController {
     return { ok: true, replies: await this.process(events) };
   }
 
-  @Get('admin/line/rich-menu')
-  @Roles('admin', 'warehouse')
-  getRichMenuSpec() {
-    return this.richMenu.buildRichMenuDefinition();
-  }
+  @Get('admin/line/rich-menu') @Roles('admin', 'warehouse')
+  getRichMenuSpec() { return this.richMenu.buildRichMenuDefinition(); }
 
-  @Post('admin/line/rich-menu/sync')
-  @Roles('admin', 'warehouse')
-  syncRichMenu(@Body() body?: unknown) {
-    const dto = parse(syncRichMenuSchema, body ?? {});
-    return this.richMenu.syncDefaultRichMenu(dto.imageUrl);
-  }
+  @Post('admin/line/rich-menu/sync') @Roles('admin', 'warehouse')
+  syncRichMenu(@Body() body?: unknown) { return this.richMenu.syncDefaultRichMenu(parse(syncRichMenuSchema, body ?? {}).imageUrl); }
 
   async process(events: LineEvent[]): Promise<LineMessage[][]> {
     const allReplies: LineMessage[][] = [];
@@ -147,6 +142,9 @@ export class LineWebhookController {
         return [buildStationsCarouselFlex(nearest.slice(0, 6), { subtitle: 'ตู้เติมน้ำที่ใกล้คุณที่สุด', publicWebUrl: this.cfg.PUBLIC_WEB_URL, lineUserId: customer.lineUserId })];
       }
       if (ev.message.type === 'image') return this.paymentReorder.handleSlipImage(customer, ev.message.id ?? 'img');
+      if (ev.message.type === 'audio') {
+        return this.lineVoiceAi ? this.lineVoiceAi.handleAudioMessage(customer, ev.message.id ?? '') : [];
+      }
       if (ev.message.type === 'text') {
         const text = (ev.message.text ?? '').trim();
         if (/^(ยกเลิก|ล้างตะกร้า|cancel)$/i.test(text)) return this.cart.clearCart(customer.lineUserId);
@@ -159,14 +157,19 @@ export class LineWebhookController {
           const m = /โอน|promptpay/i.test(text) ? 'PROMPTPAY' : /เครดิต|credit/i.test(text) ? 'CREDIT' : 'CASH';
           return this.checkout.completeCheckout(customer, m);
         }
+        if (/^(เมนู|สั่งน้ำ|สั่งน้ำดื่ม|สั่งซื้อ|ส่งใบสั่งซื้อ|menu)$/i.test(text)) return this.cart.showMenu(this.cfg.PUBLIC_WEB_URL);
+        if (/^(ติดตามสถานะ|บริการของเรา|สถานะ|เช็คสถานะ|otp|ถุงค้าง)$/i.test(text)) return [await this.statusService.buildStatusFlex(customer)];
+        if (/^(ตะกร้า|cart|สรุป)$/i.test(text)) return this.cart.viewCart(customer.lineUserId);
         if (/กิจกรรม|กิจกรรมพบปะ|ตารางกิจกรรม|event/i.test(text)) return [buildMeetupEventsFlex(await this.eventsService.listPublic({ window: '30d' }), this.cfg.PUBLIC_WEB_URL, customer.lineUserId)];
-        if (/เมนู|สั่งน้ำ|สั่งซื้อ|ส่งใบสั่งซื้อ|menu/i.test(text)) return this.cart.showMenu(this.cfg.PUBLIC_WEB_URL);
         if (/ค้นหาตู้|ตู้เติมน้ำ|ตู้กดน้ำ|สาขา|station/i.test(text)) return this.replyStationDiscovery(customer, parseStationRegionFromText(text));
-        if (/ตะกร้า|cart|สรุป/i.test(text)) return this.cart.viewCart(customer.lineUserId);
         if (/สั่งซ้ำ|โปรโมชั่น|โปรโมชัน|reorder/i.test(text)) return this.paymentReorder.handleQuickReorder(customer);
-        if (/ติดตามสถานะ|บริการของเรา|สถานะ|เช็คสถานะ|otp|ถุงค้าง/i.test(text)) return [await this.statusService.buildStatusFlex(customer)];
         if (/เยี่ยมชม|เยี่ยมชมเรา|facebook|เพจ|visit/i.test(text)) return [buildVisitUsFlex(visitInput)];
         if (/เป็นเพื่อน|เป็นเพื่อนกับเรา|แชร์|แนะนำเพื่อน|ติดต่อเรา|qr|share|ilife/i.test(text)) return buildContactAndShareMessages(shareInput);
+        const aiReplies = this.lineVoiceAi ? await this.lineVoiceAi.handleNaturalText(customer, text) : null;
+        if (aiReplies) return aiReplies;
+        if (/เมนู|สั่งน้ำ|สั่งซื้อ|ส่งใบสั่งซื้อ|menu/i.test(text)) return this.cart.showMenu(this.cfg.PUBLIC_WEB_URL);
+        if (/ตะกร้า|cart|สรุป/i.test(text)) return this.cart.viewCart(customer.lineUserId);
+        if (/ติดตามสถานะ|บริการของเรา|สถานะ|เช็คสถานะ|otp|ถุงค้าง/i.test(text)) return [await this.statusService.buildStatusFlex(customer)];
         return [{ type: 'text', text: await this.statusService.buildReplyText(customer) }, await this.statusService.buildStatusFlex(customer)];
       }
     }
@@ -188,8 +191,6 @@ export class LineWebhookController {
         body: JSON.stringify({ replyToken, messages: messages.slice(0, 5) }),
       });
       if (!res.ok) this.log.warn(`LINE reply HTTP ${res.status}: ${await res.text()}`);
-    } catch (e) {
-      this.log.warn(`LINE reply failed: ${(e as Error).message}`);
-    }
+    } catch (e) { this.log.warn(`LINE reply failed: ${(e as Error).message}`); }
   }
 }

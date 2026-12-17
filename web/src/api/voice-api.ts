@@ -3,6 +3,8 @@ import { requestJson } from './role-api';
 
 export const publicVoiceConfigSchema = z.object({
   enabled: z.boolean(),
+  lineEnabled: z.boolean().default(false),
+  webEnabled: z.boolean().default(false),
   ready: z.boolean(),
   botName: z.string(),
   maxDurationSec: z.number(),
@@ -11,6 +13,8 @@ export const publicVoiceConfigSchema = z.object({
 
 export const adminVoiceConfigSchema = z.object({
   enabled: z.boolean(),
+  lineEnabled: z.boolean(),
+  webEnabled: z.boolean(),
   hasApiKey: z.boolean(),
   apiKeySource: z.enum(['database', 'env', 'none']),
   apiKeyMasked: z.string().nullable(),
@@ -96,6 +100,8 @@ export type VoiceChatReply = z.infer<typeof voiceChatResponseSchema>;
 
 export interface UpdateVoiceConfigPayload {
   enabled?: boolean;
+  lineEnabled?: boolean;
+  webEnabled?: boolean;
   geminiApiKey?: string;
   clearApiKey?: boolean;
   model?: string;

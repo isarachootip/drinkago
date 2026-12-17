@@ -10,6 +10,8 @@ import { VoiceSessionService } from './voice-session.service';
 const updateVoiceConfigSchema = z
   .object({
     enabled: z.boolean().optional(),
+    lineEnabled: z.boolean().optional(),
+    webEnabled: z.boolean().optional(),
     geminiApiKey: z.string().max(300).optional(),
     clearApiKey: z.boolean().optional(),
     model: z.string().min(3).max(120).optional(),

@@ -23,7 +23,8 @@ export interface TextChatParams {
   model: string;
   systemInstruction: string;
   history: TextChatTurn[];
-  message: string;
+  message?: string;
+  audio?: { dataBase64: string; mimeType: string };
   functionDeclarations: FunctionDeclaration[];
   resolveStatusTool: () => Promise<Record<string, unknown>>;
 }
@@ -86,9 +87,15 @@ export class DefaultVoiceGeminiClient implements VoiceGeminiClient {
 
   async generateTextReply(params: TextChatParams): Promise<TextChatToolResult> {
     const ai = new GoogleGenAI({ apiKey: params.apiKey });
+    const userParts: NonNullable<Content['parts']> = [];
+    if (params.audio) {
+      userParts.push({ inlineData: { mimeType: params.audio.mimeType, data: params.audio.dataBase64 } });
+    }
+    const promptText = params.message?.trim() || 'ฟังข้อความเสียงของลูกค้าและดำเนินการช่วยเหลือ (จัดตะกร้าสินค้า หรือเช็คสถานะออเดอร์) พร้อมตอบกลับอย่างสุภาพกระชับ';
+    userParts.push({ text: promptText });
     const contents: Content[] = [
       ...params.history.slice(-10).map((turn) => ({ role: turn.role, parts: [{ text: turn.text }] })),
-      { role: 'user', parts: [{ text: params.message }] },
+      { role: 'user', parts: userParts },
     ];
     try {
       const first = await ai.models.generateContent({

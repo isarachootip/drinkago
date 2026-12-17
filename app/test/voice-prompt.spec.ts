@@ -63,9 +63,9 @@ describe('voice-prompt', () => {
     expect(prompt).toContain('ส่งฟรีในเขตกรุงเทพฯ');
   });
 
-  it('ประกาศ Function Calling Tools ครบทั้งตะกร้าและเช็คสถานะ', () => {
+  it('ประกาศ Function Calling Tools ครบทั้งตะกร้า เมนู และเช็คสถานะ', () => {
     const tools = buildVoiceToolDeclarations();
     const names = tools.map((t) => t.name);
-    expect(names).toEqual(['set_cart_item', 'set_return_bags', 'clear_cart', 'get_order_status', 'open_track_page']);
+    expect(names).toEqual(['set_cart_item', 'set_return_bags', 'clear_cart', 'get_order_status', 'show_menu', 'open_track_page']);
   });
 });

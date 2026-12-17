@@ -21,6 +21,7 @@ import { LineCheckoutService } from './line/line-checkout.service';
 import { LinePaymentReorderService } from './line/line-payment-reorder.service';
 import { LineRichMenuService } from './line/line-rich-menu.service';
 import { LineStatusService } from './line/line-status.service';
+import { DefaultLineAudioFetcher, LINE_AUDIO_FETCHER, LineVoiceAiService } from './line/line-voice-ai.service';
 import { LineWebhookController } from './line/line-webhook.controller';
 import { NotificationsService } from './notifications/notifications.service';
 import { OrdersController, RiderController } from './orders/orders.controller';
@@ -86,10 +87,12 @@ export class AppModule {
         LinePaymentReorderService,
         LineRichMenuService,
         LineStatusService,
+        LineVoiceAiService,
         VoiceConfigService,
         VoiceSessionService,
         IdempotencyService,
         IdempotencyInterceptor,
+        { provide: LINE_AUDIO_FETCHER, useClass: DefaultLineAudioFetcher },
         { provide: VOICE_GEMINI_CLIENT, useClass: DefaultVoiceGeminiClient },
         { provide: FILE_STORAGE, useClass: LocalStorageService },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

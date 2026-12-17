@@ -7,7 +7,9 @@ import { AppModule } from '../src/app.module';
 import { loadConfig } from '../src/config';
 import { runMigrations } from '../src/db/migrate';
 import { seed } from '../src/db/seed';
+import { LINE_AUDIO_FETCHER } from '../src/line/line-voice-ai.service';
 import { VOICE_GEMINI_CLIENT, VoiceGeminiClient } from '../src/voice/voice-gemini.client';
+import { createHmac } from 'node:crypto';
 
 const URL = process.env.TEST_DATABASE_URL ?? 'postgres://drinkgo:drinkgo@localhost:5433/drinkgo_test';
 
@@ -46,12 +48,16 @@ beforeAll(async () => {
   const cfg = loadConfig({
     DATABASE_URL: URL,
     AUTH_MODE: 'dev',
+    LINE_CHANNEL_SECRET: 'voice-e2e-line-secret',
+    LINE_CHANNEL_ACCESS_TOKEN: 'voice-e2e-line-token',
     NOTIFY_DISPATCH_INTERVAL_MS: '0',
     VOICE_ENCRYPTION_KEY: 'e2e-voice-encryption-secret-key',
   } as unknown as NodeJS.ProcessEnv);
   const mod = await Test.createTestingModule({ imports: [AppModule.forRoot(cfg)] })
     .overrideProvider(VOICE_GEMINI_CLIENT)
     .useValue(mockGemini)
+    .overrideProvider(LINE_AUDIO_FETCHER)
+    .useValue({ fetchAudio: jest.fn(async () => ({ dataBase64: Buffer.from('m4a').toString('base64'), mimeType: 'audio/mp4' })) })
     .compile();
   app = mod.createNestApplication({ rawBody: true, logger: false });
   await app.init();
@@ -79,7 +85,7 @@ describe('Google Gemini Voicebot & Admin Setup (E2E)', () => {
     expect(closedSession.body.code).toBe('VOICE_DISABLED');
   });
 
-  it('2. Admin ตั้งค่า Gemini API Key ได้ โดยไม่ส่ง raw key กลับ และทดสอบการเชื่อมต่อได้', async () => {
+  it('2. Admin ตั้งค่า Gemini API Key (LINE OA เปิดเป็นหลัก, Webapp ปิดเป็นค่าเริ่มต้น) และทดสอบการเชื่อมต่อได้', async () => {
     const rawKey = 'AIzaSyMockSecretKeyForDrinkGo9999';
     const updated = await admin
       .patch('/admin/voice-config', {
@@ -93,6 +99,8 @@ describe('Google Gemini Voicebot & Admin Setup (E2E)', () => {
 
     expect(updated.body).toMatchObject({
       enabled: true,
+      lineEnabled: true,
+      webEnabled: false,
       hasApiKey: true,
       apiKeySource: 'database',
       apiKeyMasked: 'AIza••••9999',
@@ -106,10 +114,24 @@ describe('Google Gemini Voicebot & Admin Setup (E2E)', () => {
     expect(testRes.body).toMatchObject({ ok: true, latencyMs: 42 });
 
     const pub = await request(server).get('/voice/public-config').expect(200);
-    expect(pub.body).toMatchObject({ enabled: true, ready: true, botName: 'น้องดริ้งก์ AI' });
+    expect(pub.body).toMatchObject({ enabled: false, lineEnabled: true, webEnabled: false, ready: true, botName: 'น้องดริ้งก์ AI' });
+
+    // ลูกค้าส่งคลิปเสียงเข้า LINE OA → บอทจัดตะกร้า + ส่ง Flex Card ตะกร้ากลับ
+    const payload = JSON.stringify({
+      events: [{ webhookEventId: `ev-audio-${Date.now()}`, type: 'message', source: { userId: 'dev-customer' }, message: { id: 'a1', type: 'audio' } }],
+    });
+    const sig = createHmac('sha256', 'voice-e2e-line-secret').update(Buffer.from(payload)).digest('base64');
+    const lineAudio = await request(server)
+      .post('/line/webhook')
+      .set('Content-Type', 'application/json')
+      .set('x-line-signature', sig)
+      .send(payload)
+      .expect(200);
+    expect(JSON.stringify(lineAudio.body.replies)).toContain('ตะกร้า');
   });
 
-  it('3. ลูกค้าเปิดเซสชันเสียง (Ephemeral Token) และคุยแชทสั่งน้ำลงตะกร้า/เช็คสถานะได้', async () => {
+  it('3. เมื่อ Admin เปิดสวิตช์ Webapp เสริม ลูกค้าเปิดเซสชันเสียงและคุยแชทบนเว็บได้', async () => {
+    await admin.patch('/admin/voice-config', { webEnabled: true }).expect(200);
     const session = await customer.post('/voice/session', {}).expect(201);
     expect(session.body).toMatchObject({
       token: 'auth_tokens/mock-ephemeral-token-001',

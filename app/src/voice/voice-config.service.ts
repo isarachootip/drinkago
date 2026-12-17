@@ -20,40 +20,22 @@ import { VOICE_GEMINI_CLIENT, VoiceGeminiClient } from './voice-gemini.client';
 const SINGLETON_ID = 1;
 
 export interface UpdateVoiceConfigInput {
-  enabled?: boolean;
-  geminiApiKey?: string;
-  clearApiKey?: boolean;
-  model?: string;
-  chatModel?: string;
-  voiceName?: string;
-  botName?: string;
-  maxDurationSec?: number;
-  silenceTimeoutSec?: number;
-  systemPromptExtra?: string;
+  enabled?: boolean; lineEnabled?: boolean; webEnabled?: boolean; geminiApiKey?: string; clearApiKey?: boolean;
+  model?: string; chatModel?: string; voiceName?: string; botName?: string;
+  maxDurationSec?: number; silenceTimeoutSec?: number; systemPromptExtra?: string;
 }
 
 export interface PublicVoiceConfig {
-  enabled: boolean;
-  ready: boolean;
-  botName: string;
-  maxDurationSec: number;
-  silenceTimeoutSec: number;
+  enabled: boolean; lineEnabled: boolean; webEnabled: boolean; ready: boolean;
+  botName: string; maxDurationSec: number; silenceTimeoutSec: number;
 }
 
 export interface AdminVoiceConfig {
-  enabled: boolean;
-  hasApiKey: boolean;
-  apiKeySource: 'database' | 'env' | 'none';
-  apiKeyMasked: string | null;
-  model: string;
-  chatModel: string;
-  voiceName: string;
-  allowedVoices: readonly string[];
-  botName: string;
-  maxDurationSec: number;
-  silenceTimeoutSec: number;
-  systemPromptExtra: string;
-  updatedAt: string;
+  enabled: boolean; lineEnabled: boolean; webEnabled: boolean; hasApiKey: boolean;
+  apiKeySource: 'database' | 'env' | 'none'; apiKeyMasked: string | null;
+  model: string; chatModel: string; voiceName: string; allowedVoices: readonly string[];
+  botName: string; maxDurationSec: number; silenceTimeoutSec: number;
+  systemPromptExtra: string; updatedAt: string;
 }
 
 @Injectable()
@@ -79,15 +61,10 @@ export class VoiceConfigService {
     const [created] = await executor
       .insert(voiceSettings)
       .values({
-        id: SINGLETON_ID,
-        enabled: false,
-        model: DEFAULT_VOICE_MODEL,
-        chatModel: DEFAULT_CHAT_MODEL,
-        voiceName: DEFAULT_VOICE_NAME,
-        botName: DEFAULT_BOT_NAME,
-        maxDurationSec: DEFAULT_MAX_DURATION_SEC,
-        silenceTimeoutSec: DEFAULT_SILENCE_TIMEOUT_SEC,
-        systemPromptExtra: '',
+        id: SINGLETON_ID, enabled: false, lineEnabled: true, webEnabled: false,
+        model: DEFAULT_VOICE_MODEL, chatModel: DEFAULT_CHAT_MODEL, voiceName: DEFAULT_VOICE_NAME,
+        botName: DEFAULT_BOT_NAME, maxDurationSec: DEFAULT_MAX_DURATION_SEC,
+        silenceTimeoutSec: DEFAULT_SILENCE_TIMEOUT_SEC, systemPromptExtra: '',
       })
       .onConflictDoNothing()
       .returning();
@@ -113,6 +90,8 @@ export class VoiceConfigService {
     const resolved = this.resolveApiKey(row);
     return {
       enabled: row.enabled,
+      lineEnabled: row.lineEnabled,
+      webEnabled: row.webEnabled,
       hasApiKey: Boolean(resolved.apiKey),
       apiKeySource: resolved.source,
       apiKeyMasked: maskApiKey(resolved.apiKey),
@@ -133,12 +112,21 @@ export class VoiceConfigService {
     const { apiKey } = this.resolveApiKey(row);
     const ready = Boolean(apiKey);
     return {
-      enabled: row.enabled && ready,
+      enabled: row.enabled && row.webEnabled && ready,
+      lineEnabled: row.enabled && row.lineEnabled && ready,
+      webEnabled: row.webEnabled,
       ready,
       botName: row.botName,
       maxDurationSec: row.maxDurationSec,
       silenceTimeoutSec: row.silenceTimeoutSec,
     };
+  }
+
+  async getActiveLineRuntime(): Promise<{ row: VoiceSettingsRow; apiKey: string } | null> {
+    const row = await this.ensureRow();
+    if (!row.enabled || !row.lineEnabled) return null;
+    const { apiKey } = this.resolveApiKey(row);
+    return apiKey ? { row, apiKey } : null;
   }
 
   async getAdminConfig(): Promise<AdminVoiceConfig> {
@@ -160,6 +148,8 @@ export class VoiceConfigService {
       .update(voiceSettings)
       .set({
         enabled: input.enabled ?? current.enabled,
+        lineEnabled: input.lineEnabled ?? current.lineEnabled,
+        webEnabled: input.webEnabled ?? current.webEnabled,
         geminiApiKeyEnc: nextKeyEnc,
         model: input.model?.trim() || current.model,
         chatModel: input.chatModel?.trim() || current.chatModel,

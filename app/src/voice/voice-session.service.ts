@@ -105,8 +105,8 @@ export class VoiceSessionService {
 
   private async loadActiveSettings() {
     const row = await this.voiceConfig.ensureRow();
-    if (!row.enabled) {
-      throw new DomainError(422, 'VOICE_DISABLED', 'ขณะนี้ผู้ช่วยเสียง AI ปิดใช้งานอยู่');
+    if (!row.enabled || !row.webEnabled) {
+      throw new DomainError(422, 'VOICE_DISABLED', 'ขณะนี้ผู้ช่วยเสียง AI บนหน้าเว็บปิดใช้งานอยู่');
     }
     const { apiKey } = this.voiceConfig.resolveApiKey(row);
     if (!apiKey) {

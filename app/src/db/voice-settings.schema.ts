@@ -14,6 +14,10 @@ export type GeminiVoiceName = (typeof ALLOWED_VOICE_NAMES)[number];
 export const voiceSettings = pgTable('voice_settings', {
   id: integer('id').primaryKey().default(1),
   enabled: boolean('enabled').notNull().default(false),
+  /** เปิดใช้งานโต้ตอบผ่าน LINE OA (ข้อความเสียง + แชทภาษาธรรมชาติ) เป็นช่องทางหลัก */
+  lineEnabled: boolean('line_enabled').notNull().default(true),
+  /** เปิดปุ่มไมค์ลอยบนหน้า Webapp (ปิดเป็นค่าเริ่มต้น) */
+  webEnabled: boolean('web_enabled').notNull().default(false),
   /** Google Gemini API Key เข้ารหัส AES-256-GCM เสมอ ห้ามเก็บ plain text หรือส่งออกนอกเซิร์ฟเวอร์ */
   geminiApiKeyEnc: text('gemini_api_key_enc'),
   model: text('model').notNull().default(DEFAULT_VOICE_MODEL),
