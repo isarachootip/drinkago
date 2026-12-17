@@ -196,5 +196,4 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   responseBody: jsonb('response_body').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('idempotency_keys_user_key_uq').on(t.userId, t.key), index('idempotency_keys_created_idx').on(t.createdAt)]);
-export * from './shop-settings.schema';
-export * from './voice-settings.schema';
+export * from './shop-settings.schema'; export * from './voice-settings.schema'; export * from './chat-inbox.schema';

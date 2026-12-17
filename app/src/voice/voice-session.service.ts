@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 import { BagLedgerService } from '../bags/bag-ledger.service';
+import { ChatInboxService } from '../chat/chat-inbox.service';
 import { User } from '../common/auth';
 import { DomainError } from '../common/errors';
 import { Db, DB } from '../db/db';
@@ -71,6 +72,7 @@ export class VoiceSessionService {
     private readonly shopConfig: ShopConfigService,
     private readonly bagLedger: BagLedgerService,
     @Inject(VOICE_GEMINI_CLIENT) private readonly gemini: VoiceGeminiClient,
+    @Optional() private readonly chatInbox?: ChatInboxService,
   ) {}
 
   async getCustomerSnapshot(user: User): Promise<VoiceCustomerSnapshot> {
@@ -146,29 +148,32 @@ export class VoiceSessionService {
   }
 
   async chat(user: User, input: { message: string; history: TextChatTurn[] }): Promise<VoiceChatResponse> {
-    const { row, apiKey } = await this.loadActiveSettings();
+    const inbox = this.chatInbox
+      ? await this.chatInbox.recordIncomingCustomerMessage({ channel: 'WEB', externalId: user.lineUserId, customerName: user.name, userId: user.id, content: input.message })
+      : null;
     const snapshot = await this.getCustomerSnapshot(user);
-    const systemInstruction = buildVoiceSystemPrompt({
-      botName: row.botName,
-      systemPromptExtra: row.systemPromptExtra,
-      snapshot,
-    });
-
+    if (inbox?.mode === 'HUMAN') {
+      const reply = inbox.handoffReply ?? 'แอดมินกำลังดูแลห้องแชทนี้อยู่ครับ รอเจ้าหน้าที่ตอบกลับสักครู่นะครับ';
+      return { reply, actions: [], snapshot };
+    }
+    const ruleReply = this.chatInbox ? await this.chatInbox.tryBuildRuleReply(input.message, user.id) : null;
+    if (ruleReply) {
+      if (inbox) await this.chatInbox?.recordBotReply(inbox.threadId, ruleReply);
+      return { reply: ruleReply, actions: [], snapshot };
+    }
+    const { row, apiKey } = await this.loadActiveSettings();
+    const systemInstruction = buildVoiceSystemPrompt({ botName: row.botName, systemPromptExtra: row.systemPromptExtra, snapshot });
     const result = await this.gemini.generateTextReply({
-      apiKey,
-      model: row.chatModel,
-      systemInstruction,
-      history: input.history,
-      message: input.message,
+      apiKey, model: row.chatModel, systemInstruction, history: input.history, message: input.message,
       functionDeclarations: buildVoiceToolDeclarations(),
       resolveStatusTool: async () => {
         const latest = await this.getCustomerSnapshot(user);
         return { bagBalance: latest.bagBalance, shopOpen: latest.shopOpen, orders: latest.orders };
       },
     });
-
     const validIds = new Set(snapshot.catalog.map((p) => p.id));
     const actions = toSafeActions(result.functionCalls, validIds, snapshot.bagBalance);
+    if (inbox) await this.chatInbox?.recordBotReply(inbox.threadId, result.reply);
     return { reply: result.reply, actions, snapshot };
   }
 }

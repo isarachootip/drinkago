@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BagLedgerService } from './bags/bag-ledger.service';
 import { CatalogController } from './catalog/catalog.controller';
+import { ChatInboxController } from './chat/chat-inbox.controller';
+import { ChatInboxService } from './chat/chat-inbox.service';
 import { AuthGuard, Public } from './common/auth';
 import { ErrorFilter } from './common/errors';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor';
@@ -74,9 +76,11 @@ export class AppModule {
         LineWebhookController,
         UploadsController,
         VoiceController,
+        ChatInboxController,
       ],
       providers: [
         BagLedgerService,
+        ChatInboxService,
         LineAuthService,
         MeetupEventsService,
         ShopConfigService,

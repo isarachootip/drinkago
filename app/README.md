@@ -87,6 +87,8 @@ test/                            unit + e2e
 | POST | `/voice/sync-line-cart` | customer, admin | ซิงก์ตะกร้าจากการคุยเสียงสดลง `line_cart_sessions` และส่งการ์ด Flex ตะกร้ากลับเข้าแชท LINE อัตโนมัติ |
 | GET/PATCH | `/admin/voice-config` | admin | ตั้งค่า Google Gemini API Key (เข้ารหัส AES-256-GCM ใน DB), แยกสวิตช์เปิด/ปิด LINE OA (หลัก) และ Webapp (เสริม), เลือกโมเดล/เสียง/เวลาจำกัด |
 | POST | `/admin/voice-config/test` | admin | ทดสอบการเชื่อมต่อ Google Gemini API Key และชื่อโมเดลจากหน้า Admin |
+| GET | `/admin/inbox`, `/admin/inbox/:threadId` | warehouse, admin | กล่องข้อความรวม (Unified Inbox LINE OA + Web) พร้อมประวัติแชท ออเดอร์ และยอดถุงค้าง |
+| POST/PATCH | `/admin/inbox/:threadId/reply`, `/admin/inbox/:threadId/mode` | warehouse, admin | แอดมินตอบแชทลูกค้า (Push เข้า LINE ทันที) และสลับโหมด `BOT` / `HUMAN` |
 | POST | `/line/webhook` | LINE | ตรวจลายเซ็น + รับคลิปเสียง (`.m4a`) / ข้อความธรรมชาติเข้า Gemini AI เพื่อจัดตะกร้า LINE และตอบกลับด้วย Flex Card |
 | GET/POST/PATCH/DELETE | `/admin/products`, `/admin/products/:id` | warehouse, admin | บริหารจัดการ Product Master (SKU/ชื่อ/ราคา/ถุงคืน/รูปภาพสไตล์ ODM + Hard/Soft Delete) |
 | GET | `/events?window=` | ทุกบทบาท (Public) | รายการตารางกิจกรรมพบปะทีม `ilife` ที่เปิดแสดงผล (รองรับ `window=30d` กรองเฉพาะกิจกรรมตั้งแต่วันนี้ถึงอีก 30 วันข้างหน้า เรียงงานใกล้สุดขึ้นก่อน หรือ `window=all`) |

@@ -5,6 +5,7 @@ import { ShopConfig, shopConfigApi } from '../api/shop-config-api';
 import { StaffOrder } from '../api/schemas';
 import { AdminCustomersPanel } from '../components/AdminCustomersPanel';
 import { AdminEventsPanel } from '../components/AdminEventsPanel';
+import { AdminInboxPanel } from '../components/AdminInboxPanel';
 import { AdminOrdersPanel } from '../components/AdminOrdersPanel';
 import { AdminProductsPanel } from '../components/AdminProductsPanel';
 import { AdminRidersPanel } from '../components/AdminRidersPanel';
@@ -14,7 +15,7 @@ import { AdminTrainingPanel } from '../components/AdminTrainingPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { AdminVoiceConfigPanel } from '../components/AdminVoiceConfigPanel';
 import { IconAlert, IconCards, IconGrid, IconPackage, IconRefresh, IconShield } from '../components/icons/ActionIcons';
-import { IconBook, IconCalendar, IconClock, IconDroplet, IconHome, IconLogout, IconMic, IconSettings, IconTruck, IconUser } from '../components/icons/Icons';
+import { IconBook, IconCalendar, IconClock, IconDroplet, IconHome, IconLineChat, IconLogout, IconMic, IconSettings, IconTruck, IconUser } from '../components/icons/Icons';
 import { AdminViewMode, getSavedViewMode, parseViewMode, saveViewMode } from '../components/ViewModeToggle';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -24,7 +25,7 @@ interface Props {
   onNotify: (msg: string) => void;
 }
 
-type AdminSection = 'users' | 'products' | 'events' | 'stations' | 'riders' | 'customers' | 'orders' | 'shop' | 'voice' | 'training';
+type AdminSection = 'users' | 'products' | 'events' | 'stations' | 'riders' | 'customers' | 'orders' | 'inbox' | 'shop' | 'voice' | 'training';
 
 export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify }) => {
   const { t } = useI18n();
@@ -74,6 +75,7 @@ export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify })
     { id: 'riders', label: t('adminTabRiders'), icon: <IconTruck size={14} /> },
     { id: 'customers', label: t('adminTabCustomers'), icon: <IconHome size={14} /> },
     { id: 'orders', label: t('adminTabOrders', { count: mismatches.length }), icon: <IconAlert size={14} /> },
+    { id: 'inbox', label: t('adminTabInbox'), icon: <IconLineChat size={14} /> },
     ...(isAdmin ? [{ id: 'shop' as const, label: t('adminTabShopConfig'), icon: <IconSettings size={14} /> }] : []),
     ...(isAdmin ? [{ id: 'voice' as const, label: t('adminTabVoiceConfig'), icon: <IconMic size={14} /> }] : []),
     { id: 'training', label: t('adminTabTraining'), icon: <IconBook size={14} /> },
@@ -177,6 +179,7 @@ export const AdminPage: React.FC<Props> = ({ staffSession, onLogout, onNotify })
         {section === 'orders' && (
           <AdminOrdersPanel orders={orders} mismatches={mismatches} onRefresh={loadAdmin} onNotify={onNotify} viewMode={viewMode} onViewModeChange={handleViewModeChange} />
         )}
+        {section === 'inbox' && <AdminInboxPanel onNotify={onNotify} />}
         {section === 'shop' && isAdmin && <AdminShopConfigPanel onNotify={onNotify} onUpdated={setShopConfig} />}
         {section === 'voice' && isAdmin && <AdminVoiceConfigPanel onNotify={onNotify} />}
         {section === 'training' && <AdminTrainingPanel initialRole="admin" />}

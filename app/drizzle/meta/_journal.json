@@ -78,6 +78,13 @@
       "when": 1797495221412,
       "tag": "0010_light_vapor",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797500694624,
+      "tag": "0011_aromatic_brother_voodoo",
+      "breakpoints": true
     }
   ]
 }
